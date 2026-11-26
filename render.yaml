@@ -1,0 +1,60 @@
+services:
+  # API Laravel (Docker / PHP 8.3)
+  - type: web
+    name: talenta-rh-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: Talenta RH
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: false
+      - key: APP_KEY
+        generateValue: true
+      - key: APP_URL
+        value: https://talenta-rh-api.onrender.com
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: DB_CONNECTION
+        value: sqlite
+      - key: DB_DATABASE
+        value: /tmp/talenta.sqlite
+      - key: SESSION_DRIVER
+        value: file
+      - key: CACHE_STORE
+        value: file
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: FILESYSTEM_DISK
+        value: local
+      - key: MAIL_MAILER
+        value: log
+      - key: FRONTEND_URL
+        value: https://talenta-rh.onrender.com
+      - key: GEMINI_API_KEY
+        sync: false
+
+  # Interface Next.js (Node.js)
+  - type: web
+    name: talenta-rh
+    runtime: node
+    plan: free
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    startCommand: npx next start -p $PORT
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NEXT_PUBLIC_API_URL
+        value: https://talenta-rh-api.onrender.com/api
+      - key: API_BACKEND_URL
+        value: https://talenta-rh-api.onrender.com
+      - key: NEXT_PUBLIC_APP_NAME
+        value: Talenta RH
+      - key: NEXT_PUBLIC_APP_VERSION
+        value: 1.0.0

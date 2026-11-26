@@ -6,12 +6,6 @@ export const metadata: Metadata = {
   title: 'Talenta — Recruitment OS',
   description: 'Plateforme intelligente de gestion du recrutement, des offres et des candidatures.',
   generator: 'v0.app',
-  manifest: '/manifest.json',
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: 'default',
-    title: 'Talenta',
-  },
   icons: {
     icon: [
       {
@@ -24,11 +18,11 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  maximumScale: 5,
   colorScheme: 'light dark',
-  themeColor: '#594be0',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: 'white' },
+    { media: '(prefers-color-scheme: dark)', color: 'black' },
+  ],
 }
 
 export default function RootLayout({
