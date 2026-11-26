@@ -2,19 +2,14 @@
 set -e
 
 : "${PORT:=8000}"
-: "${DB_CONNECTION:=sqlite}"
-: "${DB_DATABASE:=/tmp/talenta.sqlite}"
 
-mkdir -p "$(dirname "$DB_DATABASE")" \
-         storage/framework/cache/data \
+mkdir -p storage/framework/cache/data \
          storage/framework/sessions \
          storage/framework/views \
          storage/logs \
          bootstrap/cache
 
-touch "$DB_DATABASE"
-
-# Render génère APP_KEY via le blueprint. Ce fallback couvre un déploiement manuel.
+# APP_KEY doit être fourni par Render (format base64:...). Ce fallback couvre un déploiement manuel.
 if [ -z "${APP_KEY:-}" ]; then
     if [ ! -f .env ]; then
         cp .env.example .env
@@ -24,8 +19,9 @@ if [ -z "${APP_KEY:-}" ]; then
     export APP_KEY
 fi
 
-# Démo : base SQLite recréée et remplie à chaque démarrage du conteneur.
-php artisan migrate:fresh --seed --force
+# Base PostgreSQL persistante : migrations à chaque démarrage, seed uniquement si la base est vide.
+php artisan migrate --force
+php artisan db:seed --force
 
 php artisan config:clear >/dev/null 2>&1 || true
 php artisan config:cache

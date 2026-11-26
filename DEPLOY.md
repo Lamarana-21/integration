@@ -1,69 +1,67 @@
 # Déploiement gratuit sur Render — Talenta RH
 
-Architecture retenue : **API Laravel (Docker/PHP 8.3)** + **interface Next.js (Node.js)**, tous deux sur le plan gratuit Render. La base est un **SQLite de démonstration recréé et seedé à chaque démarrage** : aucun serveur de base de données à payer, aucune expiration à 30 jours.
+Architecture : **API Laravel (Docker/PHP 8.3)** + **interface Next.js (Node.js)** + **PostgreSQL Render**, le tout sur le plan gratuit.
 
-> Limite assumée : les données saisies sont réinitialisées lors d'un redéploiement ou d'un redémarrage du conteneur. Pour une vraie persistance, voir la section « Passer à PostgreSQL ».
+- Une seule URL publique : `https://talenta-rh.onrender.com`. Le navigateur appelle `/api/...` sur cette URL et Next.js proxie vers l’API.
+- Les données ajoutées via l’interface sont **persistantes** dans PostgreSQL (contrairement au mode SQLite précédent).
+- ⚠️ La base Postgres gratuite Render **expire après 30 jours** (puis 14 jours de grâce avant suppression). Au-delà, il faut la recréer ou passer à un plan payant.
 
 ## 1. Pousser les fichiers sur GitHub
 
-Render déploie depuis le dépôt `Lamarana-21/integration` (branche `main`). Les fichiers ajoutés/modifiés pour le déploiement doivent être commités :
+Render déploie depuis `Lamarana-21/integration` (branche `main`) :
 
 ```powershell
 cd D:\integration
-git add render.yaml DEPLOY.md backend/Dockerfile backend/.dockerignore backend/docker/entrypoint.sh backend/config/cors.php frontend/next.config.mjs frontend/.env.local.example frontend/app/layout.tsx frontend/components/Sidebar.tsx frontend/lib/api.ts
-git commit -m "chore: add free Render deployment configuration"
+git add render.yaml DEPLOY.md backend/
+git commit -m "chore: switch deployment to Render Postgres"
 git push origin main
 ```
 
-⚠️ Les fichiers `backend/.env` et `frontend/.env.local` ne doivent **jamais** être commités.
+⚠️ `backend/.env` et `frontend/.env.local` ne doivent **jamais** être commités.
 
-## 2. Créer les services sur Render
+## 2. Créer / synchroniser le blueprint sur Render
 
-1. Ouvre https://dashboard.render.com avec le compte `barryoumouratou9@gmail.com`.
-2. **New → Blueprint**.
-3. Sélectionne le dépôt `Lamarana-21/integration`, branche `main`.
-4. Render détecte automatiquement `render.yaml` à la racine → **Apply**.
-5. Deux services sont créés :
-   - API : `https://talenta-rh-api-w1y4.onrender.com` (le nom `talenta-rh-api` était déjà pris, Render a ajouté le suffixe `-w1y4`)
-   - Interface : `https://talenta-rh.onrender.com`
+1. https://dashboard.render.com → compte `barryoumouratou9@gmail.com`
+2. **New → Blueprint** (ou **Sync** pour un blueprint existant)
+3. Dépôt `Lamarana-21/integration`, branche `main`, chemin `render.yaml` → **Apply**
 
-Si l'un de ces noms change, mets à jour `APP_URL`, `FRONTEND_URL`, `NEXT_PUBLIC_API_URL` et `API_BACKEND_URL` dans `render.yaml`.
+Le blueprint crée :
 
-## 3. Variables secrètes à renseigner
+- la base **`talenta-db`** (PostgreSQL gratuit),
+- l’API : `https://talenta-rh-api-w1y4.onrender.com` (diagnostic uniquement),
+- l’interface : `https://talenta-rh.onrender.com`.
 
-Dans le service API → **Environment** → **Add Environment Variable** :
+La variable `DB_URL` de l’API est automatiquement remplie avec la chaîne de connexion interne de la base.
 
-- `APP_KEY` = une clé Laravel au format `base64:...` (32 octets encodés). Le blueprint ne la génère plus automatiquement car la valeur générée par Render n'est pas valide pour Laravel.
-- `GEMINI_API_KEY` = ta clé Google Gemini (si tu veux l'analyse IA réelle ; sans clé, l'application utilise le comportement de repli).
+## 3. Variables secrètes dans le service API
 
-Après modification de `APP_KEY`, redémarre le service (le changement de variable déclenche normalement un redéploiement automatique).
+**Environment** → **Add Environment Variable** :
+
+- `APP_KEY` = clé Laravel au format `base64:...` (32 octets encodés). Le blueprint ne la régénère pas (`sync: false`) car la valeur générée par Render n’est pas valide pour Laravel.
+- `GEMINI_API_KEY` = clé Google Gemini si tu veux l’analyse IA réelle (sinon le comportement de repli est utilisé).
+
+Toute modification de variable déclenche un redéploiement.
 
 ## 4. Vérification
 
-Une seule URL publique est nécessaire : **`https://talenta-rh.onrender.com`**.
-
-Le navigateur appelle `/api/...` sur cette URL, et Next.js proxie ces requêtes vers l’API (`API_BACKEND_URL`). L’URL directe de l’API reste disponible pour le diagnostic :
-
 ```text
 https://talenta-rh.onrender.com                    → interface Talenta RH
-https://talenta-rh.onrender.com/api/jobs           → JSON (via le proxy)
+https://talenta-rh.onrender.com/api/jobs           → JSON (via le proxy Next.js)
 https://talenta-rh-api-w1y4.onrender.com/up        → OK (diagnostic seulement)
 ```
 
-Comptes de démonstration : `admin@talenta.example` / `password123` (voir le README).
+Comptes de démonstration (créés une seule fois lors du premier seed) : `admin@talenta.example` / `password123`.
 
-## 5. À savoir sur le plan gratuit Render
+## 5. À savoir sur le plan gratuit
 
-- Les services s'endorment après 15 min d'inactivité ; le premier réveil prend environ 1 minute.
-- 750 heures d'instance gratuites par mois et par workspace.
-- Pas de disque persistant, pas d'envoi d'e-mail SMTP sortant (le mail est journalisé).
-- L'API Laravel utilise le serveur intégré PHP (`php artisan serve`), amplement suffisant pour une démo.
+- Services inactifs après 15 min : premier réveil ~1 minute.
+- 750 heures d’instance gratuites par mois et par workspace.
+- Base Postgres gratuite : 1 Go, **expire après 30 jours**, 14 jours de grâce, aucun backup.
+- Pas d’envoi d’e-mail SMTP sortant (le mail est journalisé).
+- `entrypoint.sh` exécute `migrate --force` puis `db:seed --force` ; le seeder est idempotent et ne reseed que si la table `users` est vide.
 
-## 6. Passer à PostgreSQL (optionnel)
+## 6. Quand la base expire
 
-Le plan gratuit Render fournit une base PostgreSQL qui **expire après 30 jours**. Si tu veux basculer :
-
-1. Crée la base Render et copie sa chaîne de connexion interne.
-2. Dans le blueprint, remplace les variables `DB_*` par un `database` Render lié au service.
-3. Patch la migration `2026_10_23_000014_add_name_to_candidats_table.php` : la branche `else` utilise un `UPDATE ... JOIN` spécifique MySQL. Remplace-la par la requête à sous-requête corrélée déjà utilisée pour SQLite (compatible PostgreSQL).
-4. Remplace `migrate:fresh --seed` dans `entrypoint.sh` par `migrate --force` et lance le seeder une seule fois.
+1. Render supprime la base `talenta-db` (ou la rend inaccessible).
+2. Recrée une base Postgres gratuite avec le même nom via le blueprint, ou change le nom dans `render.yaml` et resynchronise.
+3. L’API réapplique les migrations et reseed automatiquement au prochain démarrage.

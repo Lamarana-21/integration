@@ -17,12 +17,9 @@ return new class extends Migration
             }
         });
 
-        // Copier les noms existants depuis users vers candidats
-        if (\DB::getDriverName() === 'sqlite') {
-            \DB::statement("UPDATE candidats SET nom = (SELECT nom FROM users WHERE users.id = candidats.utilisateur_id), prenom = (SELECT prenom FROM users WHERE users.id = candidats.utilisateur_id)");
-        } else {
-            \DB::statement("UPDATE candidats c JOIN users u ON c.utilisateur_id = u.id SET c.nom = u.nom, c.prenom = u.prenom");
-        }
+        // Copier les noms existants depuis users vers candidats.
+        // Requête corrélée standard : compatible MySQL, PostgreSQL et SQLite.
+        \DB::statement("UPDATE candidats SET nom = (SELECT nom FROM users WHERE users.id = candidats.utilisateur_id), prenom = (SELECT prenom FROM users WHERE users.id = candidats.utilisateur_id)");
     }
 
     public function down(): void

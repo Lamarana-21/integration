@@ -4,8 +4,8 @@
 FROM php:8.3-cli AS vendor
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        git unzip libzip-dev libsqlite3-dev libonig-dev libxml2-dev \
-    && docker-php-ext-install pdo_sqlite mbstring zip bcmath \
+        git unzip libzip-dev libsqlite3-dev libpq-dev libonig-dev libxml2-dev \
+    && docker-php-ext-install pdo_sqlite pdo_pgsql mbstring zip bcmath \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
@@ -22,8 +22,8 @@ RUN composer install \
 FROM php:8.3-cli
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libsqlite3-dev libonig-dev \
-    && docker-php-ext-install pdo_sqlite mbstring \
+        libsqlite3-dev libpq-dev libonig-dev \
+    && docker-php-ext-install pdo_sqlite pdo_pgsql mbstring \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -38,8 +38,6 @@ RUN chmod +x /usr/local/bin/entrypoint.sh \
                bootstrap/cache
 
 ENV PORT=8000 \
-    DB_CONNECTION=sqlite \
-    DB_DATABASE=/tmp/talenta.sqlite \
     APP_ENV=production \
     APP_DEBUG=false
 

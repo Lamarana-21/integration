@@ -22,6 +22,12 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Le seeder est idempotent : sur une base persistante, ne pas recréer les données
+        // (et donc pas écraser les utilisateurs ajoutés via l'interface) à chaque redémarrage.
+        if (User::exists()) {
+            return;
+        }
+
         // 1. Permissions (Section 4 du cahier des charges)
         $permissionsList = [
             // Utilisateurs
