@@ -14,10 +14,12 @@ services:
         value: production
       - key: APP_DEBUG
         value: false
+      # Doit être une clé Laravel valide : base64:<32 octets encodés>.
+      # Le blueprint ne doit pas la régénérer automatiquement.
       - key: APP_KEY
-        generateValue: true
+        sync: false
       - key: APP_URL
-        value: https://talenta-rh-api.onrender.com
+        value: https://talenta-rh-api-w1y4.onrender.com
       - key: LOG_CHANNEL
         value: stderr
       - key: DB_CONNECTION
@@ -51,9 +53,9 @@ services:
       - key: NODE_VERSION
         value: 22
       - key: NEXT_PUBLIC_API_URL
-        value: https://talenta-rh-api.onrender.com/api
+        value: https://talenta-rh-api-w1y4.onrender.com/api
       - key: API_BACKEND_URL
-        value: https://talenta-rh-api.onrender.com
+        value: https://talenta-rh-api-w1y4.onrender.com
       - key: NEXT_PUBLIC_APP_NAME
         value: Talenta RH
       - key: NEXT_PUBLIC_APP_VERSION

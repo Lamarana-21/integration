@@ -24,25 +24,26 @@ git push origin main
 3. Sélectionne le dépôt `Lamarana-21/integration`, branche `main`.
 4. Render détecte automatiquement `render.yaml` à la racine → **Apply**.
 5. Deux services sont créés :
-   - `talenta-rh-api` → `https://talenta-rh-api.onrender.com`
-   - `talenta-rh` → `https://talenta-rh.onrender.com`
+   - API : `https://talenta-rh-api-w1y4.onrender.com` (le nom `talenta-rh-api` était déjà pris, Render a ajouté le suffixe `-w1y4`)
+   - Interface : `https://talenta-rh.onrender.com`
 
-Si l'un de ces noms est déjà pris, renomme le service dans `render.yaml` **avant** de créer le blueprint, puis mets à jour `APP_URL`, `FRONTEND_URL`, `NEXT_PUBLIC_API_URL` et `API_BACKEND_URL` en conséquence.
+Si l'un de ces noms change, mets à jour `APP_URL`, `FRONTEND_URL`, `NEXT_PUBLIC_API_URL` et `API_BACKEND_URL` dans `render.yaml`.
 
-## 3. Variable secrète à renseigner
+## 3. Variables secrètes à renseigner
 
-Dans le service `talenta-rh-api` → **Environment** → **Add Environment Variable** :
+Dans le service API → **Environment** → **Add Environment Variable** :
 
+- `APP_KEY` = une clé Laravel au format `base64:...` (32 octets encodés). Le blueprint ne la génère plus automatiquement car la valeur générée par Render n'est pas valide pour Laravel.
 - `GEMINI_API_KEY` = ta clé Google Gemini (si tu veux l'analyse IA réelle ; sans clé, l'application utilise le comportement de repli).
 
-Les autres variables, y compris `APP_KEY` (générée automatiquement), sont déjà définies par le blueprint.
+Après modification de `APP_KEY`, redémarre le service (le changement de variable déclenche normalement un redéploiement automatique).
 
 ## 4. Vérification
 
 ```text
-https://talenta-rh-api.onrender.com/up        → OK
-https://talenta-rh-api.onrender.com/api/jobs  → JSON
-https://talenta-rh.onrender.com               → interface Talenta RH
+https://talenta-rh-api-w1y4.onrender.com/up        → OK
+https://talenta-rh-api-w1y4.onrender.com/api/jobs  → JSON
+https://talenta-rh.onrender.com                    → interface Talenta RH
 ```
 
 Comptes de démonstration : `admin@talenta.example` / `password123` (voir le README).
