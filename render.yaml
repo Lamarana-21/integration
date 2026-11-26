@@ -52,8 +52,10 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 22
+      # Relatif : le navigateur appelle uniquement le frontend, qui proxie /api vers l'API.
+      # L'utilisateur ne voit donc qu'une seule URL publique.
       - key: NEXT_PUBLIC_API_URL
-        value: https://talenta-rh-api-w1y4.onrender.com/api
+        value: /api
       - key: API_BACKEND_URL
         value: https://talenta-rh-api-w1y4.onrender.com
       - key: NEXT_PUBLIC_APP_NAME

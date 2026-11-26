@@ -40,10 +40,14 @@ Après modification de `APP_KEY`, redémarre le service (le changement de variab
 
 ## 4. Vérification
 
+Une seule URL publique est nécessaire : **`https://talenta-rh.onrender.com`**.
+
+Le navigateur appelle `/api/...` sur cette URL, et Next.js proxie ces requêtes vers l’API (`API_BACKEND_URL`). L’URL directe de l’API reste disponible pour le diagnostic :
+
 ```text
-https://talenta-rh-api-w1y4.onrender.com/up        → OK
-https://talenta-rh-api-w1y4.onrender.com/api/jobs  → JSON
 https://talenta-rh.onrender.com                    → interface Talenta RH
+https://talenta-rh.onrender.com/api/jobs           → JSON (via le proxy)
+https://talenta-rh-api-w1y4.onrender.com/up        → OK (diagnostic seulement)
 ```
 
 Comptes de démonstration : `admin@talenta.example` / `password123` (voir le README).
