@@ -18,8 +18,13 @@ class NotificationService
     {
         $emailNettoye = trim($destinataireEmail);
 
-        if (empty($emailNettoye) || !filter_var($emailNettoye, FILTER_VALIDATE_EMAIL)) {
-            Log::warning("E-mail invalide ignoré pour l'envoi de notification: '{$destinataireEmail}'");
+        // Rejeter les emails vides, non valides, ou les domaines de test (.example, .test, .invalid, .localhost)
+        if (
+            empty($emailNettoye) ||
+            !filter_var($emailNettoye, FILTER_VALIDATE_EMAIL) ||
+            preg_match('/\.(example|test|invalid|localhost)$/i', $emailNettoye)
+        ) {
+            Log::info("E-mail fictif ou invalide ignoré pour l'envoi SMTP réel : '{$destinataireEmail}'");
             return false;
         }
 
