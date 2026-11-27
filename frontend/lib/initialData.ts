@@ -130,9 +130,9 @@ export const INITIAL_COMPANIES: Entreprise[] = [
 export const INITIAL_USERS: User[] = [
   {
     id: 'u-admin',
-    nom: 'Moreau',
-    prenom: 'Amélie',
-    email: 'admin@talenta.example',
+    nom: 'Diallo',
+    prenom: 'Mamadou Lamarana',
+    email: 'mlamaranapalaga21@gmail.com',
     role_id: 'r-admin',
     role: INITIAL_ROLES[0],
     statut: 'ACTIF',

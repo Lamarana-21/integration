@@ -519,12 +519,12 @@ export function AuthModal({
                 <button
                   type="button"
                   onClick={() => {
-                    setLoginEmail('admin@talenta.example');
-                    setLoginPassword('password123');
+                    setLoginEmail('mlamaranapalaga21@gmail.com');
+                    setLoginPassword('password226');
                   }}
                   className="rounded-lg bg-[#f0efff] px-2.5 py-1 font-bold text-[#594be0] hover:bg-[#e4e2ff] transition"
                 >
-                  Amélie (Admin)
+                  Admin (Mamadou)
                 </button>
               </div>
             </div>
