@@ -221,13 +221,15 @@ class ApiClient {
   /** Changer le mot de passe */
   public async changePassword(
     ancienMotDePasse: string,
-    nouveauMotDePasse: string
+    nouveauMotDePasse: string,
+    email?: string
   ): Promise<ApiResponse<{ message: string }>> {
     return this.request('/auth/change-password', {
       method: 'PUT',
       body: JSON.stringify({
         ancien_mot_de_passe: ancienMotDePasse,
         nouveau_mot_de_passe: nouveauMotDePasse,
+        email: email,
       }),
     });
   }

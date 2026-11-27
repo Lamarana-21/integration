@@ -75,7 +75,7 @@ export function ParametresView({
 
     setIsUpdatingPassword(true);
     try {
-      const res = await api.changePassword(currentPassword, newPassword);
+      const res = await api.changePassword(currentPassword, newPassword, currentUser?.email);
       if (res.success) {
         setPasswordSuccess(true);
         setCurrentPassword('');
