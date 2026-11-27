@@ -45,6 +45,7 @@ class CandidatureController extends Controller
     {
         $candidatures = Candidature::with([
             'offre.entreprise',
+            'offre.auteur',
             'candidat.user',
             'cv',
             'analyse',
@@ -382,7 +383,7 @@ class CandidatureController extends Controller
 
         return response()->json([
             'message' => 'Statut mis à jour et candidat notifié',
-            'candidature' => $candidature->load(['offre.entreprise', 'candidat.user', 'cv', 'analyse', 'notesInternes']),
+            'candidature' => $candidature->load(['offre.entreprise', 'offre.auteur', 'candidat.user', 'cv', 'analyse', 'notesInternes.auteur']),
         ]);
     }
 

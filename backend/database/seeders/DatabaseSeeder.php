@@ -180,7 +180,7 @@ class DatabaseSeeder extends Seeder
         $userAmina = User::create([
             'nom' => 'Ben Salem',
             'prenom' => 'Amina',
-            'email' => 'mlamaranapalaga21@gmail.com',
+            'email' => 'amina@mail.example',
             'password' => Hash::make('kepler224'),
             'role_id' => $roleCandidat->id,
             'statut' => 'ACTIF',

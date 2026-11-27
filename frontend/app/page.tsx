@@ -498,6 +498,8 @@ export default function AppRoot() {
   );
   const [selectedEntrepriseForDetail, setSelectedEntrepriseForDetail] = useState<Entreprise | null>(null);
   const [editingOffre, setEditingOffre] = useState<Offre | null>(null);
+  const [adminFilterEntrepriseId, setAdminFilterEntrepriseId] = useState<string>('ALL');
+  const [adminFilterOffreId, setAdminFilterOffreId] = useState<string>('ALL');
 
   // Modals
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -509,7 +511,8 @@ export default function AppRoot() {
 
   // Définition rigoureuse et exclusive des catégories d'écrans (RBAC)
   const CANDIDATE_EXCLUSIVE = ['E_CANDIDAT_DASHBOARD', 'E5', 'E_ENTRETIENS', 'E6', 'E6_PROFIL', 'E6_CV', 'E_FAVORIS'];
-  const RECRUTEUR_EXCLUSIVE = ['E7', 'E8', 'E9', 'E10', 'E_RECRUTEUR_ENTRETIENS', 'E_RECRUTEUR_PROFIL'];
+  const RECRUTEUR_EXCLUSIVE = ['E7', 'E8', 'E_RECRUTEUR_ENTRETIENS', 'E_RECRUTEUR_PROFIL'];
+  const RECRUTEUR_OR_ADMIN = ['E9', 'E10'];
   const ADMIN_EXCLUSIVE = ['E_ADMIN_DASHBOARD', 'E12', 'E13', 'E14', 'E15', 'E_ADMIN_PROFIL'];
   const SHARED_AUTH_ROUTES = ['E_MESSAGES', 'E_SETTINGS'];
   const PUBLIC_ROUTES = ['E1', 'E3', 'E11'];
@@ -517,11 +520,11 @@ export default function AppRoot() {
   const isCandidateRoute = (screen: string) =>
     CANDIDATE_EXCLUSIVE.includes(screen) || SHARED_AUTH_ROUTES.includes(screen) || PUBLIC_ROUTES.includes(screen);
   const isRecruiterRoute = (screen: string) =>
-    RECRUTEUR_EXCLUSIVE.includes(screen) || SHARED_AUTH_ROUTES.includes(screen) || (currentRole !== 'RECRUTEUR' && PUBLIC_ROUTES.includes(screen));
+    RECRUTEUR_EXCLUSIVE.includes(screen) || RECRUTEUR_OR_ADMIN.includes(screen) || SHARED_AUTH_ROUTES.includes(screen) || (currentRole !== 'RECRUTEUR' && PUBLIC_ROUTES.includes(screen));
   const isAdminRoute = (screen: string) =>
-    ADMIN_EXCLUSIVE.includes(screen) || SHARED_AUTH_ROUTES.includes(screen) || PUBLIC_ROUTES.includes(screen);
+    ADMIN_EXCLUSIVE.includes(screen) || RECRUTEUR_OR_ADMIN.includes(screen) || SHARED_AUTH_ROUTES.includes(screen) || PUBLIC_ROUTES.includes(screen);
   const isProtectedRoute = (screen: string) =>
-    CANDIDATE_EXCLUSIVE.includes(screen) || RECRUTEUR_EXCLUSIVE.includes(screen) || ADMIN_EXCLUSIVE.includes(screen) || SHARED_AUTH_ROUTES.includes(screen);
+    CANDIDATE_EXCLUSIVE.includes(screen) || RECRUTEUR_EXCLUSIVE.includes(screen) || RECRUTEUR_OR_ADMIN.includes(screen) || ADMIN_EXCLUSIVE.includes(screen) || SHARED_AUTH_ROUTES.includes(screen);
 
   // Contrôleur de navigation avec garde de sécurité
   const handleNavigate = (targetScreen: string) => {
@@ -759,7 +762,7 @@ export default function AppRoot() {
         if (targetScreen === 'E6') targetScreen = 'E6_PROFIL';
 
         // Contrôle d'accès basé sur les rôles (RBAC) - UNIQUEMENT si l'écran demandé est strictement interdit au rôle
-        if (userRole === 'CANDIDAT' && (RECRUTEUR_EXCLUSIVE.includes(targetScreen) || ADMIN_EXCLUSIVE.includes(targetScreen))) {
+        if (userRole === 'CANDIDAT' && (RECRUTEUR_EXCLUSIVE.includes(targetScreen) || RECRUTEUR_OR_ADMIN.includes(targetScreen) || ADMIN_EXCLUSIVE.includes(targetScreen))) {
           targetScreen = 'E_CANDIDAT_DASHBOARD';
         } else if (userRole === 'RECRUTEUR' && (CANDIDATE_EXCLUSIVE.includes(targetScreen) || ADMIN_EXCLUSIVE.includes(targetScreen) || targetScreen === 'E11')) {
           targetScreen = 'E7';
@@ -907,7 +910,7 @@ export default function AppRoot() {
         }
 
         // Contrôle d'accès RBAC lors du retour arrière
-        if (currentUser && currentRole === 'CANDIDAT' && (RECRUTEUR_EXCLUSIVE.includes(target) || ADMIN_EXCLUSIVE.includes(target))) {
+        if (currentUser && currentRole === 'CANDIDAT' && (RECRUTEUR_EXCLUSIVE.includes(target) || RECRUTEUR_OR_ADMIN.includes(target) || ADMIN_EXCLUSIVE.includes(target))) {
           window.history.replaceState(null, '', `#${getSlugForScreen('E_CANDIDAT_DASHBOARD')}`);
           setActiveScreen('E_CANDIDAT_DASHBOARD');
           return;
@@ -1398,6 +1401,9 @@ export default function AppRoot() {
 
   // Open Apply Modal (E4)
   const handleOpenPostuler = (offre: Offre) => {
+    if (currentRole === 'ADMIN' || currentRole === 'RECRUTEUR') {
+      return;
+    }
     if (!currentUser || currentRole === 'VISITEUR') {
       setAuthModalTab('login');
       setAuthModalOpen(true);
@@ -1798,13 +1804,13 @@ export default function AppRoot() {
       type_entretien: resolvedTypeEntretien,
       lien_ou_lieu_entretien: resolvedLienEntretien,
       updated_at: updatedAt,
-      traitee_par_id: isNowBeingHandled ? (existingCand?.traitee_par_id || currentUser?.id) : undefined,
-      traitee_par_nom: isNowBeingHandled ? (existingCand?.traitee_par_nom || currentRecruiterName) : undefined,
+      traitee_par_id: isNowBeingHandled ? (currentUser?.id || existingCand?.traitee_par_id) : undefined,
+      traitee_par_nom: isNowBeingHandled ? (currentRecruiterName || existingCand?.traitee_par_nom) : undefined,
       recruteur_entretien_id: (newStatus === 'ENTRETIEN' || resolvedDateEntretien)
-        ? (existingCand?.recruteur_entretien_id || currentUser?.id)
+        ? (currentUser?.id || existingCand?.recruteur_entretien_id)
         : existingCand?.recruteur_entretien_id,
       recruteur_entretien_nom: (newStatus === 'ENTRETIEN' || resolvedDateEntretien)
-        ? (existingCand?.recruteur_entretien_nom || currentRecruiterName)
+        ? (currentRecruiterName || existingCand?.recruteur_entretien_nom)
         : existingCand?.recruteur_entretien_nom,
     };
 
@@ -2449,7 +2455,13 @@ export default function AppRoot() {
         <Sidebar
           currentRole={currentRole}
           activeScreen={activeScreen}
-          onNavigate={handleNavigate}
+          onNavigate={(s) => {
+            if (s === 'E9') {
+              setAdminFilterEntrepriseId('ALL');
+              setAdminFilterOffreId('ALL');
+            }
+            handleNavigate(s);
+          }}
           favorisCount={uniqueFavorisCount}
           unreadMessagesCount={totalUnreadMessages}
           offresCount={currentRole === 'RECRUTEUR' ? recruiterMyOffresCount : publicPublishedOffresCount}
@@ -2461,6 +2473,8 @@ export default function AppRoot() {
           {(activeScreen === 'E1' || activeScreen === 'E3' || (!currentUser && isProtectedRoute(activeScreen))) && (
             <OffresPubliquesView
               offres={offres}
+              candidatures={candidatures}
+              users={users}
               onSelectOffre={(o) => {
                 setSelectedOffreForDetail(o);
                 handleNavigate('E3');
@@ -2477,6 +2491,18 @@ export default function AppRoot() {
                 setSelectedOffreForDetail(null);
                 handleNavigate('E1');
               }}
+              onOpenCandidatureDetail={(cand) => {
+                setSelectedCandidatureForDetail(cand);
+                handleNavigate('E10');
+              }}
+              onViewOffreCandidatures={(offreId) => {
+                const targetOffre = offres.find((o) => o.id === offreId);
+                setAdminFilterEntrepriseId(
+                  targetOffre?.entreprise_id || targetOffre?.entreprise?.id || 'ALL'
+                );
+                setAdminFilterOffreId(offreId);
+                handleNavigate('E9');
+              }}
             />
           )}
 
@@ -2489,7 +2515,13 @@ export default function AppRoot() {
               offres={offres}
               favorisOffresIds={favorisOffresIds}
               conversations={conversations}
-              onNavigateScreen={handleNavigate}
+              onNavigateScreen={(s) => {
+                if (s === 'E9') {
+                  setAdminFilterEntrepriseId('ALL');
+                  setAdminFilterOffreId('ALL');
+                }
+                handleNavigate(s);
+              }}
               onSelectOffre={(o) => {
                 setSelectedOffreForDetail(o);
                 handleNavigate('E3');
@@ -2504,7 +2536,13 @@ export default function AppRoot() {
             <MesCandidaturesView
               candidatures={hydratedCandidateApplications}
               onWithdrawApplication={handleWithdrawApplication}
-              onNavigateScreen={handleNavigate}
+              onNavigateScreen={(s) => {
+                if (s === 'E9') {
+                  setAdminFilterEntrepriseId('ALL');
+                  setAdminFilterOffreId('ALL');
+                }
+                handleNavigate(s);
+              }}
               onViewJobDetail={(o) => {
                 setSelectedOffreForDetail(o);
                 handleNavigate('E3');
@@ -2516,7 +2554,13 @@ export default function AppRoot() {
           {activeScreen === 'E_ENTRETIENS' && currentUser && (
             <EntretiensCandidatView
               candidatures={hydratedCandidateApplications}
-              onNavigateScreen={handleNavigate}
+              onNavigateScreen={(s) => {
+                if (s === 'E9') {
+                  setAdminFilterEntrepriseId('ALL');
+                  setAdminFilterOffreId('ALL');
+                }
+                handleNavigate(s);
+              }}
               onViewJobDetail={(o) => {
                 setSelectedOffreForDetail(o);
                 handleNavigate('E3');
@@ -2529,7 +2573,13 @@ export default function AppRoot() {
             <ProfilCandidatView
               candidat={candidatProfile}
               currentUser={currentUser}
-              onNavigateScreen={handleNavigate}
+              onNavigateScreen={(s) => {
+                if (s === 'E9') {
+                  setAdminFilterEntrepriseId('ALL');
+                  setAdminFilterOffreId('ALL');
+                }
+                handleNavigate(s);
+              }}
               onUpdateProfile={handleUpdateCandidatProfile}
               onRefreshFromDb={handleRefreshFromDb}
               backendOnline={backendOnline}
@@ -2641,17 +2691,22 @@ export default function AppRoot() {
             />
           )}
 
-          {/* E9 : Candidatures Reçues pour une Offre Protégé */}
+          {/* E9 : Candidatures Reçues (Recruteur ou Supervision Globale Admin) */}
           {activeScreen === 'E9' && currentUser && (
             <CandidaturesOffreView
               offres={offres}
               candidatures={candidatures}
+              entreprises={entreprises}
+              users={users}
               currentUser={currentUser}
+              initialEntrepriseId={currentRole === 'ADMIN' ? adminFilterEntrepriseId : 'ALL'}
+              initialOffreId={currentRole === 'ADMIN' ? adminFilterOffreId : 'ALL'}
               onOpenDetail={(cand) => {
                 setSelectedCandidatureForDetail(cand);
                 handleNavigate('E10');
               }}
               onBulkUpdateStatus={(ids, newStatus) => {
+                if (currentRole === 'ADMIN') return;
                 ids.forEach((id) => handleUpdateStatus(id, newStatus));
               }}
             />
@@ -2661,9 +2716,18 @@ export default function AppRoot() {
           {activeScreen === 'E10' && currentUser && selectedCandidatureForDetail && (
             <FicheCandidatIaView
               candidature={selectedCandidatureForDetail}
+              currentRole={currentRole}
+              offres={offres}
+              users={users}
               onBack={() => handleNavigate('E9')}
-              onUpdateStatus={handleUpdateStatus}
-              onAddNote={handleAddNote}
+              onUpdateStatus={(...args) => {
+                if (currentRole === 'ADMIN') return;
+                handleUpdateStatus(...args);
+              }}
+              onAddNote={(...args) => {
+                if (currentRole === 'ADMIN') return;
+                handleAddNote(...args);
+              }}
               onRerunAi={handleRerunAi}
             />
           )}
@@ -2681,6 +2745,7 @@ export default function AppRoot() {
               offres={offres.filter(
                 (o) => o.entreprise_id === selectedEntrepriseForDetail.id || o.entreprise?.id === selectedEntrepriseForDetail.id
               )}
+              candidatures={candidatures}
               recruteurs={users.filter(
                 (u) =>
                   (u.role?.nom === 'RECRUTEUR' || !u.role) &&
@@ -2960,6 +3025,12 @@ export default function AppRoot() {
             <AdminEntreprisesView
               entreprises={entreprises}
               offres={offres}
+              candidatures={candidatures}
+              onViewCompanyCandidatures={(entId) => {
+                setAdminFilterEntrepriseId(entId);
+                setAdminFilterOffreId('ALL');
+                handleNavigate('E9');
+              }}
               onToggleStatus={async (entId) => {
                 const ent = entreprises.find((e) => e.id === entId);
                 if (!ent) return;
@@ -3054,7 +3125,13 @@ export default function AppRoot() {
               }}
               onPostuler={handleOpenPostuler}
               onContactRecruiter={handleContactRecruiter}
-              onNavigateScreen={handleNavigate}
+              onNavigateScreen={(s) => {
+                if (s === 'E9') {
+                  setAdminFilterEntrepriseId('ALL');
+                  setAdminFilterOffreId('ALL');
+                }
+                handleNavigate(s);
+              }}
               appliedOffreIds={candidateApplicationOfferIds}
             />
           )}
@@ -3069,7 +3146,13 @@ export default function AppRoot() {
               onSendMessage={handleSendMessage}
               selectedConversationId={selectedConversationId}
               onSelectConversation={handleSelectConversation}
-              onNavigateScreen={handleNavigate}
+              onNavigateScreen={(s) => {
+                if (s === 'E9') {
+                  setAdminFilterEntrepriseId('ALL');
+                  setAdminFilterOffreId('ALL');
+                }
+                handleNavigate(s);
+              }}
               offres={offres}
             />
           )}
@@ -3082,7 +3165,13 @@ export default function AppRoot() {
                 alert('Vos données et votre compte ont été supprimés conformément au RGPD.');
                 handleRoleChange('VISITEUR');
               }}
-              onNavigateScreen={handleNavigate}
+              onNavigateScreen={(s) => {
+                if (s === 'E9') {
+                  setAdminFilterEntrepriseId('ALL');
+                  setAdminFilterOffreId('ALL');
+                }
+                handleNavigate(s);
+              }}
             />
           )}
 
@@ -3096,7 +3185,13 @@ export default function AppRoot() {
               candidatures={candidatures}
               notifications={notifications}
               backendOnline={backendOnline}
-              onNavigateScreen={handleNavigate}
+              onNavigateScreen={(s) => {
+                if (s === 'E9') {
+                  setAdminFilterEntrepriseId('ALL');
+                  setAdminFilterOffreId('ALL');
+                }
+                handleNavigate(s);
+              }}
               onSelectEntreprise={(ent) => {
                 setSelectedEntrepriseForDetail(ent);
                 handleNavigate('E11');
@@ -3109,7 +3204,13 @@ export default function AppRoot() {
             <ProfilAdminView
               currentUser={currentUser}
               onUpdateProfile={handleUpdateUserProfile}
-              onNavigateScreen={handleNavigate}
+              onNavigateScreen={(s) => {
+                if (s === 'E9') {
+                  setAdminFilterEntrepriseId('ALL');
+                  setAdminFilterOffreId('ALL');
+                }
+                handleNavigate(s);
+              }}
             />
           )}
 
@@ -3173,6 +3274,19 @@ export default function AppRoot() {
           setCurrentUser(authenticatedUser);
           setCurrentRole(role);
 
+          let nextScreen = 'E1';
+          if (role === 'CANDIDAT') nextScreen = 'E_CANDIDAT_DASHBOARD';
+          else if (role === 'RECRUTEUR') nextScreen = 'E7';
+          else if (role === 'ADMIN') nextScreen = 'E_ADMIN_DASHBOARD';
+
+          try {
+            sessionStorage.setItem('talenta_session_active', 'true');
+            sessionStorage.setItem('talenta_current_user', JSON.stringify(authenticatedUser));
+            sessionStorage.setItem('talenta_current_role', role);
+            sessionStorage.setItem('talenta_active_screen', nextScreen);
+            window.history.replaceState(null, '', `#${nextScreen}`);
+          } catch (e) {}
+
           // Synchroniser la liste des utilisateurs globale
           setUsers((prev) => {
             const exists = prev.some(
@@ -3186,16 +3300,24 @@ export default function AppRoot() {
             );
           });
 
-          // Synchronisation avec la base de données MySQL
+          // Synchronisation avec la base de données MySQL selon le rôle authentifié (avec X-User-Id actif)
           if (role === 'CANDIDAT') {
+            const isDemoAmina = authenticatedUser.email?.toLowerCase() === 'amina@mail.example';
             const rawCandidat: Partial<Candidat> = authenticatedUser.candidat || (await api.getMonProfil()) || {};
             const activeNom = rawCandidat.nom || authenticatedUser.nom;
             const activePrenom = rawCandidat.prenom || authenticatedUser.prenom;
             const resolvedCandidat: Candidat = {
-              ...candidatProfile,
+              ...(isDemoAmina ? INITIAL_CANDIDATS[0] : {}),
               ...rawCandidat,
+              id: rawCandidat.id || `cand-${authenticatedUser.id}`,
+              utilisateur_id: rawCandidat.utilisateur_id || authenticatedUser.id,
               nom: activeNom,
               prenom: activePrenom,
+              competences: rawCandidat.competences || (isDemoAmina ? INITIAL_CANDIDATS[0].competences : []),
+              experiences: rawCandidat.experiences || (isDemoAmina ? INITIAL_CANDIDATS[0].experiences : []),
+              formations: rawCandidat.formations || (isDemoAmina ? INITIAL_CANDIDATS[0].formations : []),
+              langues: rawCandidat.langues || ['Français'],
+              cvs: rawCandidat.cvs || (isDemoAmina ? INITIAL_CANDIDATS[0].cvs : []),
               user: {
                 ...(rawCandidat.user || authenticatedUser),
                 nom: activeNom,
@@ -3214,30 +3336,35 @@ export default function AppRoot() {
               }
             }).catch(() => {});
 
-            // Synchronisation immédiate des offres publiées depuis MySQL
             api.getOffresPubliques().then((dbOffres) => {
               if (dbOffres && dbOffres.length > 0) setOffres(dbOffres);
             }).catch(() => {});
 
-            // Synchronisation immédiate des candidatures MySQL pour le candidat
             api.getAllCandidatures().then((dbCands) => {
               if (dbCands && dbCands.length > 0) setCandidatures(hydrateCandidaturesWithDepositedCvs(dbCands));
             }).catch(() => {});
+          } else {
+            // Pour ADMIN et RECRUTEUR : recharger toutes les offres (actives, clôturées, brouillons, toutes entreprises), candidatures, entreprises et comptes
+            Promise.all([
+              api.getOffresPubliques(),
+              api.getAllCandidatures(),
+              api.getEntreprises(),
+              api.getUsers(),
+              api.getNotifications(),
+            ])
+              .then(([dbOffres, dbCands, dbEnts, dbUsers, dbNotifs]) => {
+                if (dbOffres && dbOffres.length > 0) setOffres(dbOffres);
+                if (dbCands && dbCands.length > 0) {
+                  setCandidatures(hydrateCandidaturesWithDepositedCvs(dbCands));
+                }
+                if (dbEnts && dbEnts.length > 0) setEntreprises(dbEnts);
+                if (dbUsers && dbUsers.length > 0) setUsers(dbUsers);
+                if (dbNotifs && dbNotifs.length > 0) setNotifications(dbNotifs);
+              })
+              .catch(() => {});
           }
 
-          let nextScreen = 'E1';
-          if (role === 'CANDIDAT') nextScreen = 'E_CANDIDAT_DASHBOARD';
-          else if (role === 'RECRUTEUR') nextScreen = 'E7';
-          else if (role === 'ADMIN') nextScreen = 'E_ADMIN_DASHBOARD';
-
           setActiveScreen(nextScreen);
-          try {
-            sessionStorage.setItem('talenta_session_active', 'true');
-            sessionStorage.setItem('talenta_current_user', JSON.stringify(authenticatedUser));
-            sessionStorage.setItem('talenta_current_role', role);
-            sessionStorage.setItem('talenta_active_screen', nextScreen);
-            window.history.replaceState(null, '', `#${nextScreen}`);
-          } catch (e) {}
           return true;
         }}
       />

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import {
+  Bell,
   BriefcaseBusiness,
   Building2,
   Calendar,
@@ -55,10 +56,12 @@ const itemsByRole: Record<RoleName, { label: string; screen: string; icon: React
   ],
   ADMIN: [
     { label: 'Tableau de bord', screen: 'E_ADMIN_DASHBOARD', icon: LayoutDashboard },
+    { label: "Offres d'emploi", screen: 'E1', icon: BriefcaseBusiness, badgeKey: 'offres' },
+    { label: 'Toutes les candidatures', screen: 'E9', icon: FileText },
+    { label: 'Entreprises', screen: 'E14', icon: Building2 },
     { label: 'Utilisateurs', screen: 'E12', icon: Users },
     { label: 'Rôles et permissions', screen: 'E13', icon: ShieldCheck },
-    { label: 'Entreprises', screen: 'E14', icon: Building2 },
-    { label: 'Notifications', screen: 'E15', icon: FileText },
+    { label: 'Notifications', screen: 'E15', icon: Bell },
     { label: 'Mon profil', screen: 'E_ADMIN_PROFIL', icon: UserCheck2 },
     { label: 'Paramètres', screen: 'E_SETTINGS', icon: Sliders },
   ],

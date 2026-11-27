@@ -25,6 +25,10 @@ class NotificationController extends Controller
             $query->where('statut_envoi', $request->statut_envoi);
         }
 
+        if ($request->filled('utilisateur_id')) {
+            $query->where('utilisateur_id', $request->utilisateur_id);
+        }
+
         $notifications = $query->orderBy('created_at', 'desc')->paginate($request->get('per_page', 20));
 
         return response()->json($notifications);

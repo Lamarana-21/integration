@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   Briefcase,
+  Building2,
   Calendar,
   CheckCircle2,
   ChevronRight,
@@ -22,14 +23,96 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { ApplicationStatus, CV, Candidature, Offre, User, formatFrenchDate } from '@/lib/types';
+import { ApplicationStatus, CV, Candidature, Entreprise, Offre, User, formatFrenchDate } from '@/lib/types';
 
 interface CandidaturesOffreViewProps {
   offres: Offre[];
   candidatures: Candidature[];
+  entreprises?: Entreprise[];
+  users?: User[];
   currentUser?: User | null;
+  initialOffreId?: string;
+  initialEntrepriseId?: string;
   onOpenDetail: (candidature: Candidature) => void;
   onBulkUpdateStatus: (ids: string[], newStatus: ApplicationStatus) => void;
+}
+
+/**
+ * Identifie le recruteur ayant pris la décision (ou responsable de l'offre) pour une candidature
+ */
+export function resolveDecidingRecruiter(
+  cand: Candidature,
+  offres: Offre[] = [],
+  users: User[] = []
+): { name: string; email?: string; hasDecided: boolean } {
+  const hasDecided = cand.statut !== 'RECUE';
+  const linkedOffre = cand.offre || offres.find((o) => o.id === cand.offre_id);
+
+  // 1. Recruteur explicitement enregistré lors de la décision
+  if (cand.traitee_par_nom && cand.traitee_par_nom.trim()) {
+    const matchedUser = cand.traitee_par_id
+      ? users.find((u) => u.id === cand.traitee_par_id)
+      : undefined;
+    return {
+      name: cand.traitee_par_nom.trim(),
+      email: matchedUser?.email,
+      hasDecided,
+    };
+  }
+
+  // 2. Dernière note interne laissée par un recruteur
+  const lastNoteAuthor = cand.notes_internes?.[cand.notes_internes.length - 1]?.auteur;
+  if (lastNoteAuthor && (lastNoteAuthor.prenom || lastNoteAuthor.nom)) {
+    return {
+      name: `${lastNoteAuthor.prenom || ''} ${lastNoteAuthor.nom || ''}`.trim(),
+      email: lastNoteAuthor.email,
+      hasDecided,
+    };
+  }
+
+  // 3. Auteur recruteur de l'offre d'emploi
+  if (linkedOffre?.auteur && (linkedOffre.auteur.prenom || linkedOffre.auteur.nom)) {
+    return {
+      name: `${linkedOffre.auteur.prenom || ''} ${linkedOffre.auteur.nom || ''}`.trim(),
+      email: linkedOffre.auteur.email,
+      hasDecided,
+    };
+  }
+
+  if (linkedOffre?.auteur_id) {
+    const authorUser = users.find((u) => u.id === linkedOffre.auteur_id);
+    if (authorUser) {
+      return {
+        name: `${authorUser.prenom} ${authorUser.nom}`.trim(),
+        email: authorUser.email,
+        hasDecided,
+      };
+    }
+  }
+
+  // 4. Recruteur rattaché à l'entreprise de l'offre
+  const entId = linkedOffre?.entreprise_id || linkedOffre?.entreprise?.id;
+  if (entId) {
+    const companyRecruiter = users.find(
+      (u) =>
+        u.role?.nom === 'RECRUTEUR' &&
+        (u.entreprise_id === entId || u.entreprise?.id === entId)
+    );
+    if (companyRecruiter) {
+      return {
+        name: `${companyRecruiter.prenom} ${companyRecruiter.nom}`.trim(),
+        email: companyRecruiter.email,
+        hasDecided,
+      };
+    }
+  }
+
+  return {
+    name: linkedOffre?.entreprise?.nom
+      ? `Service RH ${linkedOffre.entreprise.nom}`
+      : 'Recruteur entreprise',
+    hasDecided,
+  };
 }
 
 /**
@@ -569,19 +652,42 @@ export function DepositedCvRenderer({
 export function CandidaturesOffreView({
   offres,
   candidatures,
+  entreprises = [],
+  users = [],
   currentUser,
+  initialOffreId = 'ALL',
+  initialEntrepriseId = 'ALL',
   onOpenDetail,
   onBulkUpdateStatus,
 }: CandidaturesOffreViewProps) {
-  const [selectedOffreId, setSelectedOffreId] = useState<string>('ALL');
+  const isAdmin = currentUser?.role?.nom === 'ADMIN';
+  const [selectedEntrepriseId, setSelectedEntrepriseId] = useState<string>(initialEntrepriseId || 'ALL');
+  const [selectedOffreId, setSelectedOffreId] = useState<string>(initialOffreId || 'ALL');
   const [filterStatut, setFilterStatut] = useState<string>('TOUS');
   const [search, setSearch] = useState<string>('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [quickViewCand, setQuickViewCand] = useState<Candidature | null>(null);
   const [aiModalCand, setAiModalCand] = useState<Candidature | null>(null);
 
-  // Cloisonnement strict des offres pour le recruteur connecté
+  useEffect(() => {
+    setSelectedEntrepriseId(initialEntrepriseId || 'ALL');
+  }, [initialEntrepriseId]);
+
+  useEffect(() => {
+    setSelectedOffreId(initialOffreId || 'ALL');
+  }, [initialOffreId]);
+
+  // Offres accessibles : TOUTES les offres (filtrables par entreprise) pour l'Admin, ou cloisonnées pour le Recruteur
   const recruiterOffres = useMemo(() => {
+    if (isAdmin) {
+      if (selectedEntrepriseId === 'ALL') return offres;
+      return offres.filter(
+        (o) =>
+          o.entreprise_id === selectedEntrepriseId ||
+          o.entreprise?.id === selectedEntrepriseId
+      );
+    }
+
     const curEntId = currentUser?.entreprise_id || currentUser?.entreprise?.id;
     const curUserId = currentUser?.id;
     return offres.filter((o) => {
@@ -589,15 +695,24 @@ export function CandidaturesOffreView({
       if (curEntId && (o.entreprise_id === curEntId || o.entreprise?.id === curEntId)) return true;
       return false;
     });
-  }, [offres, currentUser]);
+  }, [offres, currentUser, isAdmin, selectedEntrepriseId]);
 
   const recruiterOffreIds = useMemo(() => new Set(recruiterOffres.map((o) => o.id)), [recruiterOffres]);
 
-  // Candidatures associées exclusivement aux offres de son entreprise
+  // Candidatures associées : TOUTES les candidatures de chaque entreprise pour l'Admin, ou celles de son entreprise pour le Recruteur
   const recruiterCandidatures = useMemo(() => {
+    if (isAdmin) {
+      if (selectedEntrepriseId === 'ALL') return candidatures;
+      return candidatures.filter(
+        (c) =>
+          recruiterOffreIds.has(c.offre_id) ||
+          c.offre?.entreprise_id === selectedEntrepriseId ||
+          c.offre?.entreprise?.id === selectedEntrepriseId
+      );
+    }
     if (recruiterOffres.length === 0) return [];
     return candidatures.filter((c) => recruiterOffreIds.has(c.offre_id));
-  }, [candidatures, recruiterOffres, recruiterOffreIds]);
+  }, [candidatures, recruiterOffres, recruiterOffreIds, isAdmin, selectedEntrepriseId]);
 
   const scopedByOffre = useMemo(() => {
     if (selectedOffreId === 'ALL') return recruiterCandidatures;
@@ -613,7 +728,14 @@ export function CandidaturesOffreView({
         const prenom = (c.candidat?.prenom || c.candidat?.user?.prenom || '').toLowerCase();
         const email = (c.candidat?.user?.email || '').toLowerCase();
         const titreOffre = (c.offre?.titre || '').toLowerCase();
-        if (!nom.includes(q) && !prenom.includes(q) && !email.includes(q) && !titreOffre.includes(q))
+        const nomEnt = (c.offre?.entreprise?.nom || '').toLowerCase();
+        if (
+          !nom.includes(q) &&
+          !prenom.includes(q) &&
+          !email.includes(q) &&
+          !titreOffre.includes(q) &&
+          !nomEnt.includes(q)
+        )
           return false;
       }
       return true;
@@ -704,35 +826,81 @@ export function CandidaturesOffreView({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-6">
-      {/* EN-TÊTE SIMPLE ET ÉPURÉ (SANS STATISTIQUES) */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-2xs">
+      {/* EN-TÊTE SIMPLE ET ÉPURÉ */}
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center rounded-2xl border border-[#e2e8f0] bg-white p-6 shadow-2xs">
         <div>
           <h1 className="text-xl font-black text-[#0f172a] sm:text-2xl">
-            Candidatures & Évaluation des Dossiers
+            {isAdmin
+              ? 'Toutes les Candidatures par Entreprise & Offre'
+              : 'Candidatures & Évaluation des Dossiers'}
           </h1>
           <p className="mt-1 text-xs text-[#64748b]">
-            Consultez les CV tels qu'ils ont été déposés par les candidats, téléchargez-les et prenez vos décisions de recrutement.
+            {isAdmin
+              ? "Supervisez l'ensemble des candidatures reçues sur les offres de chaque entreprise partenaire."
+              : "Consultez les CV tels qu'ils ont été déposés par les candidats, téléchargez-les et prenez vos décisions de recrutement."}
           </p>
         </div>
 
-        {/* Sélecteur d'offre sobre */}
-        <div className="flex items-center gap-2">
-          <label className="text-xs font-bold text-[#475569] shrink-0">Offre :</label>
-          <select
-            value={selectedOffreId}
-            onChange={(e) => setSelectedOffreId(e.target.value)}
-            className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-xs font-bold text-[#0f172a] outline-none focus:border-[#4f46e5]"
-          >
-            <option value="ALL">Toutes vos offres ({recruiterCandidatures.length})</option>
-            {recruiterOffres.map((o) => {
-              const count = recruiterCandidatures.filter((c) => c.offre_id === o.id).length;
-              return (
-                <option key={o.id} value={o.id}>
-                  {o.titre} ({count})
-                </option>
-              );
-            })}
-          </select>
+        {/* Sélecteurs d'entreprise (Admin) et d'offre */}
+        <div className="flex flex-wrap items-center gap-3">
+          {isAdmin && (
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-bold text-[#475569] shrink-0">Entreprise :</label>
+              <select
+                value={selectedEntrepriseId}
+                onChange={(e) => {
+                  setSelectedEntrepriseId(e.target.value);
+                  setSelectedOffreId('ALL');
+                }}
+                className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-xs font-bold text-[#0f172a] outline-none focus:border-[#4f46e5]"
+              >
+                <option value="ALL">Toutes les entreprises ({candidatures.length})</option>
+                {entreprises.map((ent) => {
+                  const entOffreIds = new Set(
+                    offres
+                      .filter((o) => o.entreprise_id === ent.id || o.entreprise?.id === ent.id)
+                      .map((o) => o.id)
+                  );
+                  const count = candidatures.filter(
+                    (c) =>
+                      entOffreIds.has(c.offre_id) ||
+                      c.offre?.entreprise_id === ent.id ||
+                      c.offre?.entreprise?.id === ent.id
+                  ).length;
+                  return (
+                    <option key={ent.id} value={ent.id}>
+                      {ent.nom} ({count})
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-bold text-[#475569] shrink-0">Offre :</label>
+            <select
+              value={selectedOffreId}
+              onChange={(e) => setSelectedOffreId(e.target.value)}
+              className="rounded-xl border border-[#cbd5e1] bg-[#f8fafc] px-3.5 py-2 text-xs font-bold text-[#0f172a] outline-none focus:border-[#4f46e5] max-w-xs"
+            >
+              <option value="ALL">
+                {isAdmin
+                  ? `Toutes les offres (${recruiterCandidatures.length})`
+                  : `Toutes vos offres (${recruiterCandidatures.length})`}
+              </option>
+              {recruiterOffres.map((o) => {
+                const count = candidatures.filter((c) => c.offre_id === o.id).length;
+                const entLabel = isAdmin && o.entreprise?.nom ? ` — ${o.entreprise.nom}` : '';
+                return (
+                  <option key={o.id} value={o.id}>
+                    {o.titre}
+                    {entLabel} ({count})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -780,8 +948,8 @@ export function CandidaturesOffreView({
         </div>
       </div>
 
-      {/* BARRE D'ACTIONS GROUPÉES */}
-      {selectedIds.length > 0 && (
+      {/* BARRE D'ACTIONS GROUPÉES (UNIQUEMENT POUR LE RECRUTEUR) */}
+      {!isAdmin && selectedIds.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#0f172a] px-5 py-3 text-white shadow-md">
           <span className="text-xs font-bold">
             {selectedIds.length} candidature(s) sélectionnée(s)
@@ -825,30 +993,36 @@ export function CandidaturesOffreView({
           <table className="w-full text-left text-xs">
             <thead className="border-b border-[#e2e8f0] bg-[#f8fafc] text-[11px] font-bold uppercase tracking-wider text-[#64748b]">
               <tr>
-                <th className="py-3.5 pl-5 pr-2 w-9">
-                  <input
-                    type="checkbox"
-                    checked={
-                      filteredCandidatures.length > 0 &&
-                      selectedIds.length === filteredCandidatures.length
-                    }
-                    onChange={toggleSelectAll}
-                    className="size-4 rounded border-[#cbd5e1] accent-[#4f46e5] cursor-pointer"
-                  />
-                </th>
+                {!isAdmin && (
+                  <th className="py-3.5 pl-5 pr-2 w-9">
+                    <input
+                      type="checkbox"
+                      checked={
+                        filteredCandidatures.length > 0 &&
+                        selectedIds.length === filteredCandidatures.length
+                      }
+                      onChange={toggleSelectAll}
+                      className="size-4 rounded border-[#cbd5e1] accent-[#4f46e5] cursor-pointer"
+                    />
+                  </th>
+                )}
                 <th className="px-4 py-3.5">Candidat</th>
                 <th className="px-4 py-3.5">Poste visé</th>
                 <th className="px-4 py-3.5">CV déposé</th>
                 <th className="px-4 py-3.5">Analyse IA</th>
-                <th className="px-4 py-3.5">Statut & Traitement</th>
-                <th className="py-3.5 pl-4 pr-6 text-right">Actions</th>
+                <th className="px-4 py-3.5">
+                  {isAdmin ? 'Statut & Décision du recruteur' : 'Statut & Traitement'}
+                </th>
+                <th className="py-3.5 pl-4 pr-6 text-right">
+                  {isAdmin ? 'Consultation' : 'Actions'}
+                </th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-[#f1f5f9]">
               {filteredCandidatures.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-14 text-center text-sm font-semibold text-[#64748b]">
+                  <td colSpan={isAdmin ? 6 : 7} className="py-14 text-center text-sm font-semibold text-[#64748b]">
                     Aucune candidature ne correspond à vos critères.
                   </td>
                 </tr>
@@ -910,16 +1084,20 @@ export function CandidaturesOffreView({
                         ? c.analyse.score_correspondance
                         : computedFallbackScore);
 
+                  const decider = resolveDecidingRecruiter(c, offres, users);
+
                   return (
                     <tr key={c.id} className="hover:bg-[#f8fafc] transition">
-                      <td className="py-4 pl-5 pr-2">
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.includes(c.id)}
-                          onChange={() => toggleSelectOne(c.id)}
-                          className="size-4 rounded border-[#cbd5e1] accent-[#4f46e5] cursor-pointer"
-                        />
-                      </td>
+                      {!isAdmin && (
+                        <td className="py-4 pl-5 pr-2">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(c.id)}
+                            onChange={() => toggleSelectOne(c.id)}
+                            className="size-4 rounded border-[#cbd5e1] accent-[#4f46e5] cursor-pointer"
+                          />
+                        </td>
+                      )}
 
                       {/* Candidat */}
                       <td className="px-4 py-4">
@@ -940,13 +1118,22 @@ export function CandidaturesOffreView({
                         </div>
                       </td>
 
-                      {/* Poste */}
+                      {/* Poste & Entreprise */}
                       <td className="px-4 py-4">
                         <div className="font-bold text-[#1e293b]">
-                          {c.offre?.titre || 'Offre Talenta'}
+                          {c.offre?.titre || offres.find((o) => o.id === c.offre_id)?.titre || 'Offre Talenta'}
                         </div>
-                        <div className="text-[11px] text-[#64748b]">
-                          {c.offre?.type_contrat || 'CDI'} • {c.offre?.lieu || 'Tunis'}
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748b]">
+                          {(c.offre?.entreprise?.nom ||
+                            offres.find((o) => o.id === c.offre_id)?.entreprise?.nom) && (
+                            <span className="inline-flex items-center gap-1 font-bold text-[#4f46e5]">
+                              <Building2 size={11} />
+                              {c.offre?.entreprise?.nom ||
+                                offres.find((o) => o.id === c.offre_id)?.entreprise?.nom}
+                            </span>
+                          )}
+                          <span>• {c.offre?.type_contrat || 'CDI'}</span>
+                          <span>• {c.offre?.lieu || 'Tunis'}</span>
                         </div>
                       </td>
 
@@ -998,19 +1185,21 @@ export function CandidaturesOffreView({
                         </button>
                       </td>
 
-                      {/* Statut & Responsable du traitement */}
+                      {/* Statut & Recruteur ayant décidé */}
                       <td className="px-4 py-4">
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           {getStatusBadge(c.statut)}
-                          {c.statut !== 'RECUE' && (
-                            <div className="flex items-center gap-1 text-[11px] font-semibold text-[#475569]">
+                          {decider.hasDecided ? (
+                            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#475569]">
                               <span className="size-1.5 rounded-full bg-[#594be0]" />
                               <span>
-                                Traité par :{' '}
-                                <strong className="text-[#0f172a]">
-                                  {c.traitee_par_nom || (c.offre?.auteur ? `${c.offre.auteur.prenom} ${c.offre.auteur.nom}` : 'Équipe RH')}
-                                </strong>
+                                Décidé par :{' '}
+                                <strong className="text-[#0f172a]">{decider.name}</strong>
                               </span>
+                            </div>
+                          ) : (
+                            <div className="text-[11px] text-[#94a3b8]">
+                              En attente de décision ({decider.name})
                             </div>
                           )}
                           {c.date_entretien && (
@@ -1022,16 +1211,27 @@ export function CandidaturesOffreView({
                         </div>
                       </td>
 
-                      {/* Actions épurées : uniquement Évaluer */}
+                      {/* Actions : Consultation seule pour l'Admin, Évaluer pour le Recruteur */}
                       <td className="py-4 pl-4 pr-6 text-right">
-                        <button
-                          type="button"
-                          onClick={() => onOpenDetail(c)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#4f46e5] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#4338ca] transition cursor-pointer"
-                        >
-                          <span>Évaluer</span>
-                          <ChevronRight size={13} />
-                        </button>
+                        {isAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenDetail(c)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3.5 py-1.5 text-xs font-bold text-[#334155] hover:border-[#4f46e5] hover:text-[#4f46e5] transition cursor-pointer"
+                          >
+                            <Eye size={13} />
+                            <span>Voir détails</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onOpenDetail(c)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#4f46e5] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#4338ca] transition cursor-pointer"
+                          >
+                            <span>Évaluer</span>
+                            <ChevronRight size={13} />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -1077,7 +1277,7 @@ export function CandidaturesOffreView({
                   }}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#4f46e5] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#4338ca]"
                 >
-                  Passer à l'évaluation
+                  {isAdmin ? 'Voir toutes les informations' : "Passer à l'évaluation"}
                 </button>
                 <button
                   type="button"
@@ -1263,7 +1463,7 @@ export function CandidaturesOffreView({
                     }}
                     className="rounded-xl bg-[#4f46e5] px-4 py-2 text-xs font-bold text-white hover:bg-[#4338ca]"
                   >
-                    Ouvrir le dossier & Décider
+                    {isAdmin ? 'Consulter le dossier complet' : 'Ouvrir le dossier & Décider'}
                   </button>
                   <button
                     type="button"

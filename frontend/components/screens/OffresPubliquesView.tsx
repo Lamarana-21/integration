@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   Clock,
+  Eye,
   ExternalLink,
   Filter,
   Globe,
@@ -17,9 +18,12 @@ import {
   MessageSquare,
   RotateCcw,
   Search,
+  Shield,
   Sparkles,
+  Users,
 } from 'lucide-react';
 import {
+  Candidature,
   ContractType,
   Offre,
   RoleName,
@@ -29,9 +33,12 @@ import {
   hasCandidateAppliedToJob,
   formatFrenchDate,
 } from '@/lib/types';
+import { resolveDecidingRecruiter } from './CandidaturesOffreView';
 
 interface OffresPubliquesViewProps {
   offres: Offre[];
+  candidatures?: Candidature[];
+  users?: User[];
   onSelectOffre: (offre: Offre) => void;
   onPostuler: (offre: Offre) => void;
   currentRole: RoleName;
@@ -42,10 +49,14 @@ interface OffresPubliquesViewProps {
   onContactRecruiter?: (offre: Offre) => void;
   initialSelectedOffre?: Offre | null;
   onClearSelectedOffre?: () => void;
+  onOpenCandidatureDetail?: (candidature: Candidature) => void;
+  onViewOffreCandidatures?: (offreId: string) => void;
 }
 
 export function OffresPubliquesView({
   offres,
+  candidatures = [],
+  users = [],
   onSelectOffre,
   onPostuler,
   currentRole,
@@ -56,7 +67,11 @@ export function OffresPubliquesView({
   onContactRecruiter,
   initialSelectedOffre = null,
   onClearSelectedOffre,
+  onOpenCandidatureDetail,
+  onViewOffreCandidatures,
 }: OffresPubliquesViewProps) {
+  const isAdmin = currentRole === 'ADMIN';
+  const canApply = currentRole === 'CANDIDAT' || currentRole === 'VISITEUR';
   const [searchTerm, setSearchTerm] = useState('');
   const [villeFilter, setVilleFilter] = useState('');
   const [contratsSelected, setContratsSelected] = useState<ContractType[]>([]);
@@ -147,9 +162,10 @@ export function OffresPubliquesView({
     const isDeleted = Boolean(
       selectedJob.supprimee || selectedJob.statut === 'ARCHIVEE'
     );
-    const hasApplied = hasCandidateAppliedToJob(selectedJob.id, candidatureOffreIds);
+    const hasApplied = canApply && hasCandidateAppliedToJob(selectedJob.id, candidatureOffreIds);
     const isClosed = selectedJob.statut === 'CLOTUREE' || isOfferExpired(selectedJob.date_limite);
     const isFav = isJobFavorited(selectedJob.id, favorisOffresIds);
+    const jobCandidatures = candidatures.filter((c) => c.offre_id === selectedJob.id);
 
     return (
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 space-y-6">
@@ -253,9 +269,9 @@ export function OffresPubliquesView({
               </div>
             </div>
 
-            {/* Actions */}
+            {/* Actions selon le rôle (Candidat vs Admin / Recruteur) */}
             <div className="flex flex-wrap items-center gap-2.5">
-              {onToggleFavori && (
+              {canApply && onToggleFavori && (
                 <button
                   type="button"
                   onClick={() => onToggleFavori(selectedJob.id)}
@@ -269,7 +285,7 @@ export function OffresPubliquesView({
                 </button>
               )}
 
-              {onContactRecruiter && currentRole !== 'VISITEUR' && (
+              {currentRole === 'CANDIDAT' && onContactRecruiter && (
                 <button
                   type="button"
                   onClick={() => onContactRecruiter(selectedJob)}
@@ -280,7 +296,28 @@ export function OffresPubliquesView({
                 </button>
               )}
 
-              {isDeleted ? (
+              {isAdmin ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-2xl border border-[#dcd7fb] bg-[#f5f3ff] px-4 py-2.5 text-xs font-extrabold text-[#594be0]">
+                    <Shield size={15} />
+                    <span>Supervision Admin · {jobCandidatures.length} candidature(s)</span>
+                  </span>
+                  {onViewOffreCandidatures && (
+                    <button
+                      type="button"
+                      onClick={() => onViewOffreCandidatures(selectedJob.id)}
+                      className="inline-flex items-center gap-1.5 rounded-2xl bg-[#594be0] px-5 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#4739d2] transition cursor-pointer"
+                    >
+                      <Users size={15} />
+                      <span>Voir les candidatures ({jobCandidatures.length})</span>
+                    </button>
+                  )}
+                </div>
+              ) : !canApply ? (
+                <span className="inline-flex items-center gap-1.5 rounded-2xl border border-[#e2e5ef] bg-[#f8f9fc] px-4 py-2.5 text-xs font-bold text-[#4e566c]">
+                  Consultation Recruteur
+                </span>
+              ) : isDeleted ? (
                 <div className="flex items-center gap-2 rounded-2xl bg-[#fef2f2] px-4 py-3 text-xs font-bold text-[#991b1b] border border-[#fecaca]">
                   <span>Offre supprimée</span>
                 </div>
@@ -411,6 +448,112 @@ export function OffresPubliquesView({
             </div>
           </div>
         </div>
+
+        {/* SECTION SUPERVISION ADMIN : TOUTES LES CANDIDATURES REÇUES POUR CETTE OFFRE */}
+        {isAdmin && (
+          <section className="rounded-3xl border border-[#e7eaf2] bg-white p-6 sm:p-7 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f0f2f7] pb-4">
+              <div>
+                <h2 className="text-base font-extrabold text-[#171f33] flex items-center gap-2">
+                  <Users size={18} className="text-[#594be0]" />
+                  <span>
+                    Candidatures reçues pour « {selectedJob.titre} » ({jobCandidatures.length})
+                  </span>
+                </h2>
+                <p className="mt-0.5 text-xs text-[#7d869d]">
+                  Entreprise : <strong>{selectedJob.entreprise?.nom || 'Partenaire'}</strong> · Liste complète des candidats ayant postulé à cette offre.
+                </p>
+              </div>
+              {onViewOffreCandidatures && jobCandidatures.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onViewOffreCandidatures(selectedJob.id)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#f0efff] px-3.5 py-2 text-xs font-extrabold text-[#594be0] hover:bg-[#e3dfff] transition cursor-pointer"
+                >
+                  <span>Ouvrir la vue complète &amp; CV</span>
+                  <ArrowRight size={13} />
+                </button>
+              )}
+            </div>
+
+            {jobCandidatures.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#dce1ee] bg-[#fafbfe] py-8 text-center text-xs text-[#7d869d]">
+                Aucune candidature n'a encore été déposée pour cette offre.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-[#eef1f7] bg-[#f8f9fc] text-[11px] font-bold uppercase tracking-wider text-[#64748b]">
+                    <tr>
+                      <th className="px-4 py-3">Candidat</th>
+                      <th className="px-4 py-3">Date de dépôt</th>
+                      <th className="px-4 py-3">Score IA</th>
+                      <th className="px-4 py-3">Statut &amp; Décision</th>
+                      <th className="px-4 py-3 text-right">Consultation</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#f1f5f9]">
+                    {jobCandidatures.map((cand) => {
+                      const prenom = cand.candidat?.prenom || cand.candidat?.user?.prenom || 'Candidat';
+                      const nom = cand.candidat?.nom || cand.candidat?.user?.nom || '';
+                      const email = cand.candidat?.user?.email || '';
+                      const score = cand.analyse?.score_correspondance;
+                      const decider = resolveDecidingRecruiter(cand, offres, users);
+
+                      return (
+                        <tr key={cand.id} className="hover:bg-[#fafbfe] transition">
+                          <td className="px-4 py-3">
+                            <div className="font-bold text-[#171f33]">{prenom} {nom}</div>
+                            {email && <div className="text-[11px] text-[#7d869d]">{email}</div>}
+                          </td>
+                          <td className="px-4 py-3 text-[#5c657a] font-medium">
+                            {formatFrenchDate(cand.created_at)}
+                          </td>
+                          <td className="px-4 py-3">
+                            {typeof score === 'number' ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-[11px] font-extrabold text-[#4f46e5]">
+                                <Sparkles size={11} /> {score}%
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-[#94a3b8]">Non évalué</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="space-y-1">
+                              <span className="inline-block rounded-full bg-[#f1f5f9] px-2.5 py-0.5 text-[11px] font-bold text-[#334155]">
+                                {cand.statut}
+                              </span>
+                              <div className="text-[11px] text-[#475569]">
+                                {decider.hasDecided ? (
+                                  <>
+                                    Décidé par : <strong className="text-[#0f172a]">{decider.name}</strong>
+                                  </>
+                                ) : (
+                                  <span className="text-[#94a3b8]">En attente ({decider.name})</span>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            {onOpenCandidatureDetail && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenCandidatureDetail(cand)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#cbd5e1] bg-white px-3 py-1.5 text-[11px] font-bold text-[#334155] hover:border-[#4f46e5] hover:text-[#4f46e5] transition cursor-pointer"
+                              >
+                                <Eye size={12} /> Voir détails
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
       </div>
     );
   }
@@ -467,14 +610,16 @@ export function OffresPubliquesView({
         </div>
       )}
 
-      {/* Bannière de recherche épurée (sans statistiques) */}
+      {/* Bannière de recherche épurée */}
       <div className="rounded-3xl bg-gradient-to-r from-[#5a4ce2] via-[#6557e9] to-[#4837cb] p-6 sm:p-8 text-white shadow-md">
         <div className="max-w-2xl">
           <h1 className="text-2xl font-black tracking-tight sm:text-3xl">
-            Offres d'emploi disponibles
+            {isAdmin ? "Supervision des offres par entreprise" : "Offres d'emploi disponibles"}
           </h1>
           <p className="mt-1.5 text-xs sm:text-sm text-white/85">
-            Recherchez un poste par métier, compétence ou ville et postulez directement en ligne.
+            {isAdmin
+              ? "Consultez les offres de chaque entreprise partenaire et inspectez l'ensemble des candidatures reçues."
+              : "Recherchez un poste par métier, compétence ou ville et postulez directement en ligne."}
           </p>
         </div>
 
@@ -645,8 +790,9 @@ export function OffresPubliquesView({
           ) : (
             <div className="space-y-4">
               {filteredOffres.map((offre) => {
-                const hasApplied = hasCandidateAppliedToJob(offre.id, candidatureOffreIds);
+                const hasApplied = canApply && hasCandidateAppliedToJob(offre.id, candidatureOffreIds);
                 const isExpired = isOfferExpired(offre.date_limite) || offre.statut === 'CLOTUREE';
+                const offreCandidaturesCount = candidatures.filter((c) => c.offre_id === offre.id).length;
 
                 return (
                   <div
@@ -670,6 +816,11 @@ export function OffresPubliquesView({
                                 }`}
                             >
                               · Date limite : {formatFrenchDate(offre.date_limite)}
+                            </span>
+                          )}
+                          {isAdmin && (
+                            <span className="rounded-full bg-[#f0efff] border border-[#dcd7fb] px-2.5 py-0.5 text-[10px] font-extrabold text-[#594be0]">
+                              {offreCandidaturesCount} candidature(s)
                             </span>
                           )}
                           {hasApplied && (
@@ -709,7 +860,7 @@ export function OffresPubliquesView({
                               {offre.salaire}
                             </div>
                           )}
-                          {onToggleFavori && (
+                          {canApply && onToggleFavori && (
                             <button
                               type="button"
                               onClick={() => onToggleFavori(offre.id)}
@@ -732,11 +883,24 @@ export function OffresPubliquesView({
                           <button
                             type="button"
                             onClick={() => openJobDetail(offre)}
-                            className="rounded-xl border border-[#e2e5ee] bg-white px-3.5 py-2 text-xs font-bold text-[#374151] hover:bg-[#f6f7fb] transition"
+                            className="rounded-xl border border-[#e2e5ee] bg-white px-3.5 py-2 text-xs font-bold text-[#374151] hover:bg-[#f6f7fb] transition cursor-pointer"
                           >
                             Détails
                           </button>
-                          {isExpired ? (
+                          {isAdmin ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onViewOffreCandidatures
+                                  ? onViewOffreCandidatures(offre.id)
+                                  : openJobDetail(offre)
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-[#594be0] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#483ad3] transition cursor-pointer"
+                            >
+                              <Users size={13} />
+                              <span>Candidatures ({offreCandidaturesCount})</span>
+                            </button>
+                          ) : !canApply ? null : isExpired ? (
                             <span className="inline-flex items-center gap-1 rounded-xl bg-[#fef2f2] px-3 py-2 text-xs font-bold text-[#b91c1c] border border-[#fecaca]">
                               <Clock size={12} /> Clôturée
                             </span>
@@ -748,7 +912,7 @@ export function OffresPubliquesView({
                             <button
                               type="button"
                               onClick={() => onPostuler(offre)}
-                              className="rounded-xl bg-[#594be0] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#483ad3] transition"
+                              className="rounded-xl bg-[#594be0] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#483ad3] transition cursor-pointer"
                             >
                               Postuler
                             </button>

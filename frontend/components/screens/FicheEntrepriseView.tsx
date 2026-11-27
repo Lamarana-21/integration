@@ -28,13 +28,14 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { Entreprise, Offre, RoleName, User, formatFrenchDate } from '@/lib/types';
+import { Candidature, Entreprise, Offre, RoleName, User, formatFrenchDate } from '@/lib/types';
 
 interface FicheEntrepriseViewProps {
   entreprise: Entreprise;
   allEntreprises?: Entreprise[];
   onSelectEntreprise?: (ent: Entreprise) => void;
   offres: Offre[];
+  candidatures?: Candidature[];
   recruteurs: User[];
   currentRole?: RoleName;
   currentUser?: User | null;
@@ -51,6 +52,7 @@ export function FicheEntrepriseView({
   allEntreprises = [],
   onSelectEntreprise,
   offres,
+  candidatures = [],
   recruteurs,
   currentRole,
   currentUser,
@@ -674,8 +676,15 @@ export function FicheEntrepriseView({
                     )}
                   </div>
 
-                  <span className="inline-flex items-center gap-1 font-black text-[#594be0]">
-                    Voir l'offre <ArrowRight size={13} />
+                  <span className="inline-flex items-center gap-2 font-black text-[#594be0]">
+                    {isAdmin && (
+                      <span className="rounded-full bg-[#f0efff] px-2.5 py-0.5 text-[10px] font-extrabold text-[#594be0]">
+                        {candidatures.filter((c) => c.offre_id === job.id).length} cand.
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1">
+                      Voir l'offre <ArrowRight size={13} />
+                    </span>
                   </span>
                 </div>
               </div>

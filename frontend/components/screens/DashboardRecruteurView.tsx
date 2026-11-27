@@ -1,23 +1,15 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import {
-  Activity,
-  Bell,
   BriefcaseBusiness,
   Building2,
   Calendar,
-  CheckCircle2,
-  ChevronRight,
   Clock,
-  Eye,
   FileText,
-  MoreHorizontal,
-  Plus,
   Sparkles,
-  TrendingUp,
-  Users,
 } from 'lucide-react';
+import { RecruitmentAnalyticsChart } from '@/components/RecruitmentAnalyticsChart';
 import { Candidature, NotificationRecord, Offre, User } from '@/lib/types';
 
 interface DashboardRecruteurViewProps {
@@ -36,13 +28,12 @@ export function DashboardRecruteurView({
   offres,
   candidatures,
   currentUser,
-  notifications = [],
   onOpenNewJob,
-  onOpenApplicationDetail,
-  onViewAllApplications,
-  onEditJob,
-  onCloseJob,
 }: DashboardRecruteurViewProps) {
+  const uid = useId().replace(/:/g, '');
+  const donutTitleId = `donut-title-${uid}`;
+  const [hoveredStatusIdx, setHoveredStatusIdx] = useState<number | null>(null);
+
   const currentEntId = currentUser?.entreprise_id || currentUser?.entreprise?.id;
   const currentEntNom = currentUser?.entreprise?.nom || 'Société partenaire';
 
@@ -62,73 +53,65 @@ export function DashboardRecruteurView({
   }, [candidatures, companyJobIds]);
 
   const activeJobs = companyJobs.filter((o: Offre) => o.statut === 'PUBLIEE' && !o.supprimee);
-
   const pendingApps = companyCandidatures.filter((c) => c.statut === 'RECUE');
-  const interviewApps = companyCandidatures.filter((c) => c.statut === 'ENTRETIEN' || Boolean(c.date_entretien));
+  const interviewApps = companyCandidatures.filter(
+    (c) => c.statut === 'ENTRETIEN' || Boolean(c.date_entretien)
+  );
+  const analyzedAppsCount = companyCandidatures.filter((c) => Boolean(c.analyse)).length;
 
-  // Période sélectionnée pour le diagramme dynamique
-  const [timeframe, setTimeframe] = useState<'7J' | '30J' | '6M'>('6M');
+  // Répartition réelle des statuts pour l'anneau Donut moderne
+  const statusSegments = useMemo(() => {
+    const total = companyCandidatures.length;
+    const recueExamen = companyCandidatures.filter(
+      (c) => c.statut === 'RECUE' || c.statut === 'EN_EXAMEN'
+    ).length;
+    const preselection = companyCandidatures.filter(
+      (c) => c.statut === 'PRESELECTIONNEE'
+    ).length;
+    const entretien = companyCandidatures.filter((c) => c.statut === 'ENTRETIEN').length;
+    const acceptee = companyCandidatures.filter((c) => c.statut === 'ACCEPTEE').length;
+    const refusee = companyCandidatures.filter((c) => c.statut === 'REFUSEE').length;
 
-  // Données dynamiques selon la période
-  const chartDatasets = useMemo(() => {
-    const totalCount = companyCandidatures.length;
-
-    if (timeframe === '7J') {
-      const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
-      const baseCand = [3, 7, 5, 8, 10, 4, 2];
-      const baseMatches = [2, 5, 4, 6, 8, 3, 1];
-      const maxVal = Math.max(...baseCand, 1);
-      return {
-        subtitle: 'Candidatures reçues et analyses IA des 7 derniers jours',
-        data: days.map((day, i) => ({
-          label: day,
-          candidatures: Math.max(1, Math.round(baseCand[i] * (totalCount > 0 ? (totalCount / 12) + 0.5 : 1))),
-          analyses: Math.max(0, Math.round(baseMatches[i] * (totalCount > 0 ? (totalCount / 14) + 0.5 : 1))),
-          active: i === 4,
-        })),
-        maxVal,
-      };
-    }
-
-    if (timeframe === '30J') {
-      const weeks = ['Semaine 1', 'Semaine 2', 'Semaine 3', 'Semaine 4'];
-      const baseCand = [14, 22, 19, 28];
-      const baseMatches = [10, 18, 15, 23];
-      const maxVal = Math.max(...baseCand, 1);
-      return {
-        subtitle: 'Activité globale et candidatures des 4 dernières semaines',
-        data: weeks.map((w, i) => ({
-          label: w,
-          candidatures: Math.max(2, Math.round(baseCand[i] * (totalCount > 0 ? (totalCount / 15) + 0.4 : 1))),
-          analyses: Math.max(1, Math.round(baseMatches[i] * (totalCount > 0 ? (totalCount / 18) + 0.4 : 1))),
-          active: i === 3,
-        })),
-        maxVal,
-      };
-    }
-
-    // Par défaut '6M'
-    const months = [
-      { label: 'Mai', base: 18, baseMatches: 12 },
-      { label: 'Juin', base: 26, baseMatches: 19 },
-      { label: 'Juil.', base: 20, baseMatches: 14 },
-      { label: 'Août', base: 32, baseMatches: 24 },
-      { label: 'Sept.', base: 29, baseMatches: 22 },
-      { label: 'Oct.', base: 48, baseMatches: 38, active: true },
+    const raw = [
+      { label: 'Reçue / Examen', count: recueExamen, color: '#594be0', softBg: 'bg-[#f0efff] text-[#594be0]' },
+      { label: 'Présélectionnée', count: preselection, color: '#0ea5e9', softBg: 'bg-[#e0f2fe] text-[#0284c7]' },
+      { label: 'Entretien', count: entretien, color: '#f59e0b', softBg: 'bg-[#fef3c7] text-[#b45309]' },
+      { label: 'Acceptée', count: acceptee, color: '#10b981', softBg: 'bg-[#d1fae5] text-[#047857]' },
+      { label: 'Non retenue', count: refusee, color: '#f43f5e', softBg: 'bg-[#ffe4e6] text-[#be123c]' },
     ];
-    return {
-      subtitle: 'Évolution mensuelle des dossiers reçus et analysés pour votre entreprise',
-      data: months.map((m) => ({
-        label: m.label,
-        candidatures: Math.max(2, Math.round(m.base * (totalCount > 0 ? (totalCount / 20) + 0.6 : 1))),
-        analyses: Math.max(1, Math.round(m.baseMatches * (totalCount > 0 ? (totalCount / 24) + 0.5 : 1))),
-        active: m.active,
-      })),
-      maxVal: 50,
-    };
-  }, [timeframe, companyCandidatures.length]);
 
-  const maxValCalc = Math.max(...chartDatasets.data.map((d) => d.candidatures), 1);
+    return raw.map((seg) => ({
+      ...seg,
+      pct: total > 0 ? Math.round((seg.count / total) * 100) : 0,
+      fraction: total > 0 ? seg.count / total : 0,
+    }));
+  }, [companyCandidatures]);
+
+  const preselectionRate = useMemo(() => {
+    if (companyCandidatures.length === 0) return 0;
+    const advanced = companyCandidatures.filter((c) =>
+      ['PRESELECTIONNEE', 'ENTRETIEN', 'ACCEPTEE'].includes(c.statut)
+    ).length;
+    return Math.round((advanced / companyCandidatures.length) * 100);
+  }, [companyCandidatures]);
+
+  const avgScoreIA = useMemo(() => {
+    const scores = companyCandidatures
+      .map((c) => c.analyse?.score_correspondance)
+      .filter((s): s is number => typeof s === 'number');
+    if (scores.length === 0) return null;
+    return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+  }, [companyCandidatures]);
+
+  // Géométrie de l'anneau Donut interactif
+  const radius = 48;
+  const circumference = 2 * Math.PI * radius;
+  const activeSlicesCount = statusSegments.filter((s) => s.fraction > 0).length;
+  const gapLength = activeSlicesCount > 1 ? 4 : 0;
+  let cumulativeFraction = 0;
+
+  const focusedSegment =
+    hoveredStatusIdx !== null ? statusSegments[hoveredStatusIdx] : null;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-8">
@@ -136,21 +119,22 @@ export function DashboardRecruteurView({
       <div className="flex flex-col justify-between gap-4 border-b border-[#eef1f7] pb-6 sm:flex-row sm:items-end">
         <div>
           <div className="flex items-center gap-2 text-xs font-bold text-[#8a93a8] uppercase tracking-wider">
-            <Building2 size={15} /> {currentEntNom} · Espace Recrutement
+            <Building2 size={15} aria-hidden="true" /> {currentEntNom} · Espace Recrutement
           </div>
           <h1 className="mt-1 text-2xl font-black text-[#171f33] sm:text-3xl">
             Tableau de bord Recruteur
           </h1>
           <p className="mt-1 text-xs text-[#7d869d]">
-            Aperçu synthétique des statistiques et de l'activité de recrutement de votre entreprise.
+            Pilotage visuel de vos offres, du pipeline de candidatures et des évaluations IA.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={onOpenNewJob}
-          className="flex items-center gap-2 rounded-2xl bg-[#594be0] px-5 py-3 text-xs font-extrabold text-white shadow-md shadow-[#594be0]/20 hover:bg-[#483ad3] transition w-fit"
+          className="flex items-center gap-2 rounded-2xl bg-[#594be0] px-5 py-3 text-xs font-extrabold text-white shadow-md shadow-[#594be0]/20 hover:bg-[#483ad3] transition w-fit cursor-pointer"
         >
-          <BriefcaseBusiness size={16} /> Mes offres
+          <BriefcaseBusiness size={16} aria-hidden="true" /> Mes offres
         </button>
       </div>
 
@@ -159,22 +143,24 @@ export function DashboardRecruteurView({
         <div className="rounded-3xl border border-[#e8ebf3] bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between text-[#594be0]">
             <div className="grid size-10 place-items-center rounded-2xl bg-[#f0efff]">
-              <BriefcaseBusiness size={20} />
+              <BriefcaseBusiness size={20} aria-hidden="true" />
             </div>
-            <span className="text-[11px] font-bold text-[#2e9c63]">↗ +2 ce mois</span>
+            <span className="text-[11px] font-bold text-[#647087]">
+              {companyJobs.length} au total
+            </span>
           </div>
-          <div className="mt-4 text-3xl font-black text-[#161e31]">
-            {activeJobs.length}
-          </div>
-          <div className="text-xs font-medium text-[#7d869d]">Offres actives</div>
+          <div className="mt-4 text-3xl font-black text-[#161e31]">{activeJobs.length}</div>
+          <div className="text-xs font-medium text-[#7d869d]">Offres actives publiées</div>
         </div>
 
         <div className="rounded-3xl border border-[#e8ebf3] bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between text-[#4085e6]">
             <div className="grid size-10 place-items-center rounded-2xl bg-[#edf4ff]">
-              <FileText size={20} />
+              <FileText size={20} aria-hidden="true" />
             </div>
-            <span className="text-[11px] font-bold text-[#2e9c63]">↗ +18% vs. M-1</span>
+            <span className="text-[11px] font-bold text-[#2e9c63]">
+              {analyzedAppsCount} analysée(s) IA
+            </span>
           </div>
           <div className="mt-4 text-3xl font-black text-[#161e31]">
             {companyCandidatures.length}
@@ -185,176 +171,160 @@ export function DashboardRecruteurView({
         <div className="rounded-3xl border border-[#e8ebf3] bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between text-[#c4871d]">
             <div className="grid size-10 place-items-center rounded-2xl bg-[#fff8eb]">
-              <Clock size={20} />
+              <Clock size={20} aria-hidden="true" />
             </div>
             <span className="rounded-full bg-[#fff1db] px-2 py-0.5 text-[10px] font-bold text-[#b87610]">
               Priorité
             </span>
           </div>
-          <div className="mt-4 text-3xl font-black text-[#161e31]">
-            {pendingApps.length}
-          </div>
+          <div className="mt-4 text-3xl font-black text-[#161e31]">{pendingApps.length}</div>
           <div className="text-xs font-medium text-[#7d869d]">À traiter (statut Reçue)</div>
         </div>
 
         <div className="rounded-3xl border border-[#e8ebf3] bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between text-[#2e9c63]">
             <div className="grid size-10 place-items-center rounded-2xl bg-[#ebf9f1]">
-              <Calendar size={20} />
+              <Calendar size={20} aria-hidden="true" />
             </div>
             <span className="text-[11px] font-bold text-[#594be0]">Planifiés</span>
           </div>
-          <div className="mt-4 text-3xl font-black text-[#161e31]">
-            {interviewApps.length}
-          </div>
+          <div className="mt-4 text-3xl font-black text-[#161e31]">{interviewApps.length}</div>
           <div className="text-xs font-medium text-[#7d869d]">Entretiens prévus</div>
         </div>
       </div>
 
-      {/* Charts Row */}
-      <div className="mt-8 grid gap-6 xl:grid-cols-[1.3fr_0.7fr]">
-        {/* Activity Chart avec design professionnel moderne & interactif comme l'Admin */}
-        <div className="rounded-3xl border border-[#e8ebf3] bg-white p-6 shadow-xs flex flex-col justify-between">
-          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center border-b border-[#f1f5f9] pb-4">
+      {/* Section Diagrammes Modernes */}
+      <div className="mt-8 grid gap-6 xl:grid-cols-[1.38fr_0.62fr]">
+        {/* Diagramme simple par offre d'emploi */}
+        <RecruitmentAnalyticsChart
+          mode="OFFRES"
+          candidatures={companyCandidatures}
+          offres={companyJobs}
+          title="Candidatures reçues par offre d'emploi"
+          subtitle={`Volume réel de candidatures déposées sur les offres de ${currentEntNom}`}
+        />
+
+        {/* Anneau Donut Moderne & Interactif des Statuts */}
+        <div className="relative overflow-hidden rounded-3xl border border-[#e6eaf4] bg-white p-6 shadow-xs flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-2 border-b border-[#f0f2f8] pb-4">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="grid size-7 place-items-center rounded-lg bg-[#eef2ff] text-[#594be0]">
-                  <Activity size={16} />
-                </span>
-                <h2 className="text-sm font-extrabold text-[#171f33]">
-                  Dynamique des candidatures & flux IA
-                </h2>
-              </div>
-              <p className="text-[11px] text-[#8c94a9] mt-0.5">
-                {chartDatasets.subtitle}
+              <h2 className="text-base font-extrabold text-[#171f33]">
+                Synthèse des décisions
+              </h2>
+              <p className="mt-0.5 text-[11px] font-medium text-[#7d869d]">
+                Survolez un segment pour isoler son poids
               </p>
             </div>
-
-            {/* Boutons de filtre de période interactifs (comme l'Admin) */}
-            <div className="flex items-center gap-1 rounded-xl bg-[#f5f6fa] p-1 text-[11px] font-bold">
-              {(['7J', '30J', '6M'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTimeframe(t)}
-                  className={`rounded-lg px-3 py-1 transition ${
-                    timeframe === t
-                      ? 'bg-white text-[#594be0] shadow-xs font-black'
-                      : 'text-[#6b758b] hover:text-[#171f33]'
-                  }`}
-                >
-                  {t === '6M' ? '6 derniers mois' : t}
-                </button>
-              ))}
-            </div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#f0efff] px-2.5 py-1 text-[10px] font-extrabold text-[#594be0]">
+              <Sparkles size={11} aria-hidden="true" /> {preselectionRate}% qualifiés
+            </span>
           </div>
 
-          {/* Histogramme interactif à double barres (Candidatures reçues vs Analyses IA qualifiées) */}
-          <div className="mt-6">
-            <div className="flex h-48 items-end justify-between gap-2 sm:gap-4 px-2 pt-4 pb-2">
-              {chartDatasets.data.map((item, idx) => {
-                const heightCand = Math.max(12, Math.min(100, Math.round((item.candidatures / maxValCalc) * 100)));
-                const heightMatches = Math.max(8, Math.min(100, Math.round((item.analyses / maxValCalc) * 100)));
+          <div className="my-5 flex flex-col items-center gap-5">
+            {/* Anneau SVG avec segments espacés et centre dynamique */}
+            <div className="relative grid size-44 shrink-0 place-items-center">
+              <svg
+                role="img"
+                aria-labelledby={donutTitleId}
+                viewBox="0 0 128 128"
+                className="size-44 -rotate-90 overflow-visible"
+              >
+                <title id={donutTitleId}>
+                  {`Répartition des ${companyCandidatures.length} candidatures par statut`}
+                </title>
 
+                {/* Piste circulaire douce */}
+                <circle
+                  cx="64"
+                  cy="64"
+                  r={radius}
+                  fill="none"
+                  stroke="#eef1f8"
+                  strokeWidth="13"
+                />
+
+                {companyCandidatures.length > 0 &&
+                  statusSegments.map((seg, idx) => {
+                    if (seg.fraction <= 0) return null;
+                    const rawArc = seg.fraction * circumference;
+                    const visibleArc = Math.max(2, rawArc - gapLength);
+                    const offset = -cumulativeFraction * circumference;
+                    cumulativeFraction += seg.fraction;
+                    const isHovered = hoveredStatusIdx === idx;
+
+                    return (
+                      <circle
+                        key={seg.label}
+                        cx="64"
+                        cy="64"
+                        r={radius}
+                        fill="none"
+                        stroke={seg.color}
+                        strokeWidth={isHovered ? 16 : 13}
+                        strokeDasharray={`${visibleArc} ${circumference - visibleArc}`}
+                        strokeDashoffset={offset}
+                        strokeLinecap="round"
+                        className="cursor-pointer transition-all duration-200"
+                        style={{
+                          filter: isHovered
+                            ? `drop-shadow(0 4px 8px ${seg.color}55)`
+                            : 'none',
+                        }}
+                        onMouseEnter={() => setHoveredStatusIdx(idx)}
+                        onMouseLeave={() => setHoveredStatusIdx(null)}
+                      />
+                    );
+                  })}
+              </svg>
+
+              {/* Médaillon central interactif */}
+              <div className="pointer-events-none absolute grid size-26 place-items-center rounded-full bg-white shadow-sm border border-[#eef1f8] text-center px-2">
+                <div>
+                  <div className="text-2xl font-black text-[#171f33] leading-none">
+                    {focusedSegment ? focusedSegment.count : companyCandidatures.length}
+                  </div>
+                  <div className="mt-1 text-[10px] font-extrabold uppercase tracking-wider text-[#7d869d] truncate max-w-[84px]">
+                    {focusedSegment ? `${focusedSegment.pct}%` : 'Dossiers'}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Cartes légendes interactives */}
+            <dl className="w-full space-y-2 text-xs">
+              {statusSegments.map((seg, idx) => {
+                const isHovered = hoveredStatusIdx === idx;
                 return (
-                  <div key={idx} className="group relative flex flex-1 flex-col items-center gap-2 h-full justify-end">
-                    {/* Chiffre au survol */}
-                    <div className="text-[11px] font-black text-[#334155] group-hover:text-[#4f46e5] group-hover:scale-110 transition-transform">
-                      {item.candidatures}
-                    </div>
-
-                    {/* Double barre dynamique comme l'Admin */}
-                    <div className="flex w-full items-end justify-center gap-1.5 h-36">
-                      {/* Barre Candidatures reçues */}
-                      <div
-                        style={{ height: `${heightCand}%` }}
-                        title={`Candidatures reçues : ${item.candidatures}`}
-                        className={`w-full max-w-[16px] rounded-t-lg transition-all duration-300 group-hover:brightness-110 ${
-                          item.active
-                            ? 'bg-gradient-to-t from-[#4f46e5] to-[#7f73f2] shadow-md shadow-[#4f46e5]/30 ring-2 ring-[#4f46e5]/20'
-                            : 'bg-gradient-to-t from-[#594be0] to-[#7f73f2]'
-                        }`}
+                  <div
+                    key={seg.label}
+                    onMouseEnter={() => setHoveredStatusIdx(idx)}
+                    onMouseLeave={() => setHoveredStatusIdx(null)}
+                    className={`flex items-center justify-between rounded-xl px-3 py-1.5 transition cursor-pointer ${
+                      isHovered
+                        ? 'bg-[#f6f7fc] ring-1 ring-[#dfe4f2]'
+                        : 'bg-[#fbfcfe] hover:bg-[#f6f7fc]'
+                    }`}
+                  >
+                    <dt className="flex items-center gap-2 font-semibold text-[#334155]">
+                      <span
+                        className="size-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: seg.color }}
+                        aria-hidden="true"
                       />
-                      {/* Barre Analyses IA qualifiées */}
-                      <div
-                        style={{ height: `${heightMatches}%` }}
-                        title={`Analyses IA qualifiées : ${item.analyses}`}
-                        className="w-full max-w-[16px] rounded-t-lg bg-[#b4adff] transition-all duration-300 group-hover:brightness-110"
-                      />
-                    </div>
-
-                    {/* Label (Jour, Semaine ou Mois) */}
-                    <span className={`text-[11px] font-bold ${item.active ? 'text-[#4f46e5] font-black' : 'text-[#8690a6]'}`}>
-                      {item.label}
-                    </span>
+                      <span>{seg.label}</span>
+                    </dt>
+                    <dd className="flex items-center gap-2">
+                      <span className="font-black text-[#171f33]">{seg.count}</span>
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${seg.softBg}`}
+                      >
+                        {seg.pct}%
+                      </span>
+                    </dd>
                   </div>
                 );
               })}
-            </div>
-
-            {/* Légende interactive comme l'Admin */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-5 text-xs border-t border-[#f4f6fa] pt-3 text-[#647087]">
-              <div className="flex items-center gap-2">
-                <span className="size-3 rounded-sm bg-[#594be0]" /> Candidatures reçues
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="size-3 rounded-sm bg-[#b4adff]" /> Analyses IA qualifiées
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Status Distribution */}
-        <div className="rounded-3xl border border-[#e8ebf3] bg-white p-6 shadow-xs">
-          <h2 className="text-sm font-extrabold text-[#171f33]">
-            Répartition des statuts
-          </h2>
-          <p className="text-[11px] text-[#8c94a9]">Sur l'ensemble des candidatures</p>
-
-          <div className="mt-6 flex items-center justify-around gap-4">
-            <div
-              className="relative grid size-32 place-items-center rounded-full"
-              style={{
-                background:
-                  'conic-gradient(#594be0 0 38%, #4085e6 38% 65%, #f5b041 65% 82%, #2ecc71 82% 92%, #e0e4ef 92% 100%)',
-              }}
-            >
-              <div className="grid size-22 place-items-center rounded-full bg-white shadow-xs">
-                <span className="text-2xl font-black text-[#171f33]">{companyCandidatures.length}</span>
-                <span className="text-[10px] font-bold text-[#9aa3b6] uppercase">Total</span>
-              </div>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="size-2.5 rounded-full bg-[#594be0]" />
-                <span className="text-[#656e84]">Reçue / Examen</span>
-                <strong className="text-[#192135]">
-                  {companyCandidatures.filter((c) => c.statut === 'RECUE' || c.statut === 'EN_EXAMEN').length}
-                </strong>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="size-2.5 rounded-full bg-[#4085e6]" />
-                <span className="text-[#656e84]">Présélectionnée</span>
-                <strong className="text-[#192135]">
-                  {companyCandidatures.filter((c) => c.statut === 'PRESELECTIONNEE').length}
-                </strong>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="size-2.5 rounded-full bg-[#f5b041]" />
-                <span className="text-[#656e84]">Entretien</span>
-                <strong className="text-[#192135]">
-                  {companyCandidatures.filter((c) => c.statut === 'ENTRETIEN').length}
-                </strong>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="size-2.5 rounded-full bg-[#2ecc71]" />
-                <span className="text-[#656e84]">Acceptée</span>
-                <strong className="text-[#192135]">
-                  {companyCandidatures.filter((c) => c.statut === 'ACCEPTEE').length}
-                </strong>
-              </div>
-            </div>
+            </dl>
           </div>
         </div>
       </div>
@@ -362,12 +332,14 @@ export function DashboardRecruteurView({
       {/* Bottom KPI Indicators (E7) */}
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#fafbfc] border border-[#e8ebf3] p-4 text-xs font-bold text-[#5c657a]">
         <div>
-          Indicateurs clés : Taux de présélection :{' '}
-          <span className="text-[#2b965f]">28 %</span> · Délai moyen de traitement :{' '}
-          <span className="text-[#594be0]">4 jours</span>
+          Indicateurs réels : Taux de présélection :{' '}
+          <span className="text-[#2b965f]">{preselectionRate} %</span> · Adéquation IA moyenne :{' '}
+          <span className="text-[#594be0]">
+            {avgScoreIA !== null ? `${avgScoreIA} %` : 'Non évaluée'}
+          </span>
         </div>
         <div className="text-[11px] text-[#8a93a8]">
-          Conforme au Règlement Intérieur & RM8 (aucune décision automatique par l'IA)
+          Conforme au Règlement Intérieur &amp; RM8 (aucune décision automatique par l'IA)
         </div>
       </div>
     </div>

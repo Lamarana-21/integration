@@ -1,32 +1,23 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
-  Activity,
   ArrowRight,
   Bell,
   BriefcaseBusiness,
   Building2,
   CheckCircle2,
-  Clock,
   Database,
-  ExternalLink,
-  Eye,
-  FileCheck2,
-  FileText,
   KeyRound,
-  LayoutDashboard,
-  Plus,
   Server,
   Shield,
-  ShieldAlert,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
   UserCheck2,
   UserPlus,
   Users,
 } from 'lucide-react';
+import { RecruitmentAnalyticsChart } from '@/components/RecruitmentAnalyticsChart';
 import {
   Candidature,
   Entreprise,
@@ -58,8 +49,6 @@ export function DashboardAdminView({
   onNavigateScreen,
   onSelectEntreprise,
 }: DashboardAdminViewProps) {
-  const [activityTimeframe, setActivityTimeframe] = useState<'7J' | '30J' | 'TOTAL'>('7J');
-
   // Statistiques calculées dynamiquement
   const candidatsCount = users.filter((u) => u.role?.nom === 'CANDIDAT').length;
   const recruteursCount = users.filter((u) => u.role?.nom === 'RECRUTEUR').length;
@@ -72,28 +61,16 @@ export function DashboardAdminView({
   const candidaturesRecues = candidatures.filter((c) => c.statut === 'RECUE').length;
   const candidaturesEntretien = candidatures.filter((c) => c.statut === 'ENTRETIEN').length;
 
-  // Calcul du score moyen IA
+  // Calcul du score moyen IA réel
   const scoresIA = candidatures
     .map((c) => c.analyse?.score_correspondance)
     .filter((s): s is number => typeof s === 'number');
-  const avgScoreIA = scoresIA.length > 0 ? Math.round(scoresIA.reduce((a, b) => a + b, 0) / scoresIA.length) : 84;
+  const avgScoreIA = scoresIA.length > 0 ? Math.round(scoresIA.reduce((a, b) => a + b, 0) / scoresIA.length) : 0;
 
   const totalUsers = users.length || 1;
   const candPct = Math.round((candidatsCount / totalUsers) * 100);
   const recPct = Math.round((recruteursCount / totalUsers) * 100);
   const admPct = Math.round((adminsCount / totalUsers) * 100);
-
-  // Activité hebdomadaire simulée dynamique
-  const weeklyData = [
-    { day: 'Lun', candidatures: 8, inscriptions: 3, matches: 6 },
-    { day: 'Mar', candidatures: 12, inscriptions: 5, matches: 9 },
-    { day: 'Mer', candidatures: 15, inscriptions: 4, matches: 13 },
-    { day: 'Jeu', candidatures: 9, inscriptions: 2, matches: 7 },
-    { day: 'Ven', candidatures: 14, inscriptions: 6, matches: 11 },
-    { day: 'Sam', candidatures: 6, inscriptions: 1, matches: 4 },
-    { day: 'Dim', candidatures: 4, inscriptions: 2, matches: 3 },
-  ];
-  const maxWeekly = Math.max(...weeklyData.map((d) => d.candidatures));
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-8 space-y-8 font-sans">
@@ -249,75 +226,14 @@ export function DashboardAdminView({
 
       {/* 3. GRILLE CENTRALE : STATISTIQUES VISUELLES & SANTÉ DU SYSTÈME */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Colonne Gauche (2/3) : Activité & Répartition des membres */}
+        {/* Colonne Gauche (2/3) : Courbe analytique réelle & Répartition des membres */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Bloc Graphique SVG Activité de la plateforme */}
-          <div className="rounded-3xl border border-[#e8ebf3] bg-white p-6 shadow-xs">
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center border-b border-[#f0f2f7] pb-4">
-              <div>
-                <h2 className="text-base font-extrabold text-[#171f33] flex items-center gap-2">
-                  <Activity size={18} className="text-[#594be0]" /> Activité de recrutement & flux de la semaine
-                </h2>
-                <p className="mt-0.5 text-xs text-[#7d869d]">
-                  Volume des candidatures soumises, inscriptions et correspondances IA calculées.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-1 rounded-xl bg-[#f5f6fa] p-1 text-[11px] font-bold">
-                {(['7J', '30J', 'TOTAL'] as const).map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => setActivityTimeframe(t)}
-                    className={`rounded-lg px-2.5 py-1 transition ${
-                      activityTimeframe === t
-                        ? 'bg-white text-[#594be0] shadow-xs'
-                        : 'text-[#6b758b] hover:text-[#171f33]'
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Histogramme interactif */}
-            <div className="mt-6">
-              <div className="flex h-44 items-end justify-between gap-2 sm:gap-4 pt-4 px-2">
-                {weeklyData.map((item, idx) => {
-                  const heightCand = Math.round((item.candidatures / maxWeekly) * 100);
-                  const heightMatches = Math.round((item.matches / maxWeekly) * 100);
-                  return (
-                    <div key={idx} className="group flex flex-1 flex-col items-center gap-2">
-                      <div className="flex w-full items-end justify-center gap-1.5 h-36">
-                        {/* Barre Candidatures */}
-                        <div
-                          style={{ height: `${heightCand}%` }}
-                          title={`Candidatures: ${item.candidatures}`}
-                          className="w-full max-w-[14px] rounded-t-lg bg-gradient-to-t from-[#594be0] to-[#7f73f2] transition-all duration-300 group-hover:brightness-110"
-                        />
-                        {/* Barre Matches IA */}
-                        <div
-                          style={{ height: `${heightMatches}%` }}
-                          title={`Analyses IA: ${item.matches}`}
-                          className="w-full max-w-[14px] rounded-t-lg bg-[#b4adff] transition-all duration-300 group-hover:brightness-110"
-                        />
-                      </div>
-                      <span className="text-[11px] font-bold text-[#8690a6]">{item.day}</span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-5 text-xs border-t border-[#f4f6fa] pt-3 text-[#647087]">
-                <div className="flex items-center gap-2">
-                  <span className="size-3 rounded-sm bg-[#594be0]" /> Candidatures reçues
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="size-3 rounded-sm bg-[#b4adff]" /> Analyses IA qualifiées
-                </div>
-              </div>
-            </div>
-          </div>
+          <RecruitmentAnalyticsChart
+            mode="STATUTS"
+            candidatures={candidatures}
+            title="Répartition des candidatures par statut"
+            subtitle="État d’avancement réel de l’ensemble des candidatures sur la plateforme"
+          />
 
           {/* Répartition des Rôles et Communauté */}
           <div className="rounded-3xl border border-[#e8ebf3] bg-white p-6 shadow-xs">

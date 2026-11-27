@@ -12,24 +12,28 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Entreprise, Offre } from '@/lib/types';
+import { Candidature, Entreprise, Offre } from '@/lib/types';
 
 interface AdminEntreprisesViewProps {
   entreprises: Entreprise[];
   offres?: Offre[];
+  candidatures?: Candidature[];
   onToggleStatus: (id: string) => void;
   onDeleteEntreprise?: (id: string) => void;
   onAddEntreprise: (data: Partial<Entreprise>) => void;
   onViewCompany: (entreprise: Entreprise) => void;
+  onViewCompanyCandidatures?: (entrepriseId: string) => void;
 }
 
 export function AdminEntreprisesView({
   entreprises,
   offres = [],
+  candidatures = [],
   onToggleStatus,
   onDeleteEntreprise,
   onAddEntreprise,
   onViewCompany,
+  onViewCompanyCandidatures,
 }: AdminEntreprisesViewProps) {
   const [showAddModal, setShowAddModal] = useState(false);
   const [nom, setNom] = useState('');
@@ -89,20 +93,28 @@ export function AdminEntreprisesView({
               <th className="px-6 py-4">Entreprise</th>
               <th className="px-6 py-4">Secteur</th>
               <th className="px-6 py-4">Recruteurs</th>
-              <th className="px-6 py-4">Offres actives</th>
+              <th className="px-6 py-4">Offres</th>
+              <th className="px-6 py-4">Candidatures</th>
               <th className="px-6 py-4">Statut</th>
               <th className="px-6 py-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#f2f4f9]">
             {entreprises.map((ent) => {
-              const activeJobsForEnt = offres.filter(
+              const jobsForEnt = offres.filter(
                 (o) =>
                   (o.entreprise_id === ent.id || o.entreprise?.id === ent.id) &&
-                  o.statut === 'PUBLIEE' &&
                   !o.supprimee
-              ).length;
+              );
+              const activeJobsForEnt = jobsForEnt.filter((o) => o.statut === 'PUBLIEE').length;
               const displayOffresCount = activeJobsForEnt > 0 ? activeJobsForEnt : (ent.offres_count ?? 0);
+              const entJobIds = new Set(jobsForEnt.map((j) => j.id));
+              const candsForEnt = candidatures.filter(
+                (c) =>
+                  entJobIds.has(c.offre_id) ||
+                  c.offre?.entreprise_id === ent.id ||
+                  c.offre?.entreprise?.id === ent.id
+              ).length;
 
               return (
               <tr key={ent.id} className="hover:bg-[#fafbfc] transition">
@@ -126,7 +138,21 @@ export function AdminEntreprisesView({
                   {ent.recruteurs_count || 1}
                 </td>
                 <td className="px-6 py-4 font-bold text-[#594be0]">
-                  {displayOffresCount}
+                  {displayOffresCount} active(s) / {jobsForEnt.length}
+                </td>
+                <td className="px-6 py-4">
+                  {onViewCompanyCandidatures ? (
+                    <button
+                      type="button"
+                      onClick={() => onViewCompanyCandidatures(ent.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#f0efff] px-3 py-1 text-xs font-extrabold text-[#594be0] hover:bg-[#e3dfff] transition cursor-pointer"
+                    >
+                      <Users size={13} />
+                      <span>{candsForEnt} candidature(s)</span>
+                    </button>
+                  ) : (
+                    <span className="font-bold text-[#171f33]">{candsForEnt}</span>
+                  )}
                 </td>
                 <td className="px-6 py-4">
                   <span

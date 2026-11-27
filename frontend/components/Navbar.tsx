@@ -76,27 +76,39 @@ export function Navbar({
     if (currentRole === 'ADMIN') return notifications;
     if (currentRole === 'RECRUTEUR') {
       const curEntId = currentUser.entreprise_id || currentUser.entreprise?.id;
+      const curEntNom = currentUser.entreprise?.nom?.toLowerCase().trim();
       return notifications.filter((n) => {
         // Notification explicitement adressée à ce recruteur
-        if (n.utilisateur_id === currentUser.id) return true;
+        if (n.utilisateur_id && String(n.utilisateur_id) === String(currentUser.id)) return true;
+        if (n.user?.id && String(n.user.id) === String(currentUser.id)) return true;
+        if (n.user?.email && currentUser.email && n.user.email.toLowerCase() === currentUser.email.toLowerCase()) return true;
+
         // Si nouvelle offre ou nouvelle candidature dans son entreprise
         if (n.type === 'NOUVELLE_CANDIDATURE' || n.type === 'NOUVELLE_OFFRE') {
-          // Si la notification cible un autre utilisateur avec un ID différent et non lié à l'entreprise
-          if (n.utilisateur_id && n.utilisateur_id !== currentUser.id && !n.message?.includes(currentUser.entreprise?.nom || '')) {
-            return false;
+          if (curEntNom && n.message?.toLowerCase().includes(curEntNom)) {
+            return true;
           }
-          return true;
+          if (curEntId && (n as any).entreprise_id && String((n as any).entreprise_id) === String(curEntId)) {
+            return true;
+          }
         }
         return false;
       });
     }
-    // Candidat
-    return notifications.filter(
-      (n) =>
-        n.type === 'CONFIRMATION_DEPOT' ||
-        n.type === 'CHANGEMENT_STATUT' ||
-        n.utilisateur_id === currentUser.id
-    );
+
+    // Candidat : uniquement les notifications personnellement adressées à ce candidat
+    return notifications.filter((n) => {
+      if (n.utilisateur_id && String(n.utilisateur_id) === String(currentUser.id)) {
+        return true;
+      }
+      if (n.user?.id && String(n.user.id) === String(currentUser.id)) {
+        return true;
+      }
+      if (n.user?.email && currentUser.email && n.user.email.toLowerCase() === currentUser.email.toLowerCase()) {
+        return true;
+      }
+      return false;
+    });
   }, [notifications, currentRole, currentUser]);
 
   // Notifications encore non lues pour calculer le badge dynamique
