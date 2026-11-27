@@ -417,13 +417,6 @@ export function AuthModal({
           </div>
         )}
 
-        {/* Alerte mot de passe oublié */}
-        {forgotSent && (
-          <div className="mt-4 rounded-xl border border-[#cbeedc] bg-[#edf9f3] p-3 text-xs font-bold text-[#2b965f]">
-            Un e-mail de réinitialisation sécurisé (valable 60 min) vous a été envoyé.
-          </div>
-        )}
-
         {/* ══════════════════════════════════════════════════════════════════ */}
         {/* ONGLET 1 : FORMULAIRE DE CONNEXION                              */}
         {/* ══════════════════════════════════════════════════════════════════ */}
