@@ -294,7 +294,11 @@ class NotificationService
         $entrepriseVille = $entreprise ? $entreprise->ville : ($offre->lieu ?: "Non spécifiée");
         $entrepriseSecteur = $entreprise ? $entreprise->secteur : "Non spécifié";
 
+        // Récupérer tous les administrateurs du système
         $admins = User::whereHas('role', fn($q) => $q->where('nom', 'ADMIN'))->get();
+        if ($admins->isEmpty()) {
+            $admins = User::where('email', 'mlamaranapalaga21@gmail.com')->get();
+        }
         if ($admins->isEmpty()) {
             $admins = User::where('email', 'like', '%admin%')->get();
         }
@@ -310,21 +314,23 @@ class NotificationService
             ]);
 
             // Envoi de l'e-mail réel
-            $sujet = "[Admin] Nouvelle offre publiée : {$offre->titre} ({$entrepriseNom})";
-            $corps = "<p>Une nouvelle offre d'emploi a été créée par un recruteur sur la plateforme et requiert votre visibilité administrative.</p>";
+            $sujet = "[Admin] Nouvelle offre créée : {$offre->titre} ({$entrepriseNom})";
+            $corps = "<p>Bonjour <strong>{$admin->prenom}</strong>,</p>
+                      <p>Une nouvelle offre d'emploi vient d'être créée sur la plateforme par un recruteur et requiert votre visibilité administrative.</p>";
             $details = "
                 <p style=\"margin: 0;\">
-                    <strong>Offre :</strong> {$offre->titre}<br>
+                    <strong>Titre du poste :</strong> {$offre->titre}<br>
                     <strong>Type de contrat :</strong> {$offre->type_contrat}<br>
-                    <strong>Lieu :</strong> {$offre->lieu}<br>
+                    <strong>Lieu d'affectation :</strong> {$offre->lieu}<br>
                     <strong>Entreprise :</strong> {$entrepriseNom} (Secteur : {$entrepriseSecteur}, Ville : {$entrepriseVille})<br>
-                    <strong>Recruteur créateur :</strong> {$auteurNom} ({$auteurEmail})<br>
-                    <strong>Salaire :</strong> " . ($offre->salaire ?: 'À négocier') . "<br>
-                    <strong>Statut :</strong> {$offre->statut}
+                    <strong>Recruteur responsable :</strong> {$auteurNom} ({$auteurEmail})<br>
+                    <strong>Rémunération prévue :</strong> " . ($offre->salaire ?: 'À négocier') . "<br>
+                    <strong>Statut de l'offre :</strong> {$offre->statut}<br>
+                    <strong>Date :</strong> " . now()->format('d/m/Y à H:i') . "
                 </p>";
 
             $html = $this->genererTemplateHtml(
-                "Nouvelle offre déposée sur la plateforme",
+                "Nouvelle offre publiée sur la plateforme",
                 "Bonjour {$admin->prenom} {$admin->nom},",
                 $corps,
                 $details

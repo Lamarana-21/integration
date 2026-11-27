@@ -507,7 +507,7 @@ export function AdminUsersView({
                   </span>
                 </td>
                 <td className="px-6 py-4 text-[#5c657a]">
-                  {u.entreprise?.nom || '—'}
+                  {u.role?.nom === 'ADMIN' ? '— (Système)' : (u.entreprise?.nom || '—')}
                 </td>
                 <td className="px-6 py-4">
                   <span
