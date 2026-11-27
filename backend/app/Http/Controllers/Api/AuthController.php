@@ -269,6 +269,15 @@ class AuthController extends Controller
         ]);
 
         $user = $request->user();
+        if (!$user && $request->header('X-User-Id')) {
+            $user = User::find($request->header('X-User-Id'));
+        }
+        if (!$user && $request->filled('user_id')) {
+            $user = User::find($request->user_id);
+        }
+        if (!$user) {
+            return response()->json(['message' => 'Non authentifié.'], 401);
+        }
 
         if (!Hash::check($request->ancien_mot_de_passe, $user->password)) {
             throw ValidationException::withMessages([
