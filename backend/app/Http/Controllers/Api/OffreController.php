@@ -6,12 +6,19 @@ use App\Http\Controllers\Controller;
 use App\Models\Notification;
 use App\Models\Offre;
 use App\Models\User;
+use App\Services\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class OffreController extends Controller
 {
+    protected ?NotificationService $notificationService;
+
+    public function __construct(?NotificationService $notificationService = null)
+    {
+        $this->notificationService = $notificationService ?? app(NotificationService::class);
+    }
     /**
      * Module 5.3 & 5.4 : Lister les offres publiées avec filtres et pagination (Public / Candidat)
      * RM1 : Visible uniquement si PUBLIEE et date limite non dépassée
@@ -143,29 +150,10 @@ class OffreController extends Controller
             'auteur_id' => $user ? $user->id : User::first()?->id,
         ]);
 
-        // Notification automatique aux Administrateurs système détaillant le recruteur, l'offre et l'entreprise
+        // Notification automatique et e-mails aux Administrateurs système
         try {
-            $auteur = $offre->auteur ?: User::find($offre->auteur_id);
-            $auteurNom = $auteur ? trim("{$auteur->prenom} {$auteur->nom}") : "Un recruteur";
-            $auteurEmail = $auteur ? $auteur->email : "E-mail non renseigné";
-            $entreprise = $offre->entreprise ?: \App\Models\Entreprise::find($offre->entreprise_id);
-            $entrepriseNom = $entreprise ? $entreprise->nom : "Entreprise partenaire";
-            $entrepriseVille = $entreprise ? $entreprise->ville : ($offre->lieu ?: "Non spécifiée");
-            $entrepriseSecteur = $entreprise ? $entreprise->secteur : "Non spécifié";
-
-            $admins = User::whereHas('role', fn($q) => $q->where('nom', 'ADMIN'))->get();
-            if ($admins->isEmpty()) {
-                $admins = User::where('email', 'like', '%admin%')->get();
-            }
-
-            foreach ($admins as $admin) {
-                Notification::create([
-                    'utilisateur_id' => $admin->id,
-                    'type' => 'NOUVELLE_OFFRE',
-                    'objet' => "Nouvelle offre {$validated['type_contrat']} : {$offre->titre}",
-                    'message' => "Le recruteur {$auteurNom} ({$auteurEmail}) a créé une nouvelle offre de type {$validated['type_contrat']} intitulée « {$offre->titre} » rattachée à l'entreprise {$entrepriseNom} (Secteur : {$entrepriseSecteur}, Ville : {$entrepriseVille}). Lieu d'affectation : {$offre->lieu}. Salaire prévu : " . ($offre->salaire ?: 'À négocier') . ".",
-                    'statut_envoi' => 'ENVOYE',
-                ]);
+            if ($this->notificationService) {
+                $this->notificationService->notifierNouvelleOffre($offre);
             }
         } catch (\Throwable $e) {}
 

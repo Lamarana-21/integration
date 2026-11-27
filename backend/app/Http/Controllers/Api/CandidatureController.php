@@ -375,9 +375,9 @@ class CandidatureController extends Controller
             'commentaire_recruteur' => $validated['commentaire_recruteur'] ?? $candidature->commentaire_recruteur,
         ]);
 
-        // Module 11.2 : Notification au candidat (protégé pour ne jamais bloquer la mise à jour)
+        // Module 11.2 : Notification et email au candidat (protégé pour ne jamais bloquer la mise à jour)
         try {
-            $this->notificationService->notifierChangementStatut($candidature);
+            $this->notificationService->notifierChangementStatut($candidature, $validated['commentaire_recruteur'] ?? null);
         } catch (\Throwable $e) {}
 
         return response()->json([
