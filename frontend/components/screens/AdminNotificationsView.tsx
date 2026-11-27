@@ -110,8 +110,8 @@ export function AdminNotificationsView({
       </div>
 
       {/* Notifications Table (E15) */}
-      <div className="mt-6 overflow-hidden rounded-3xl border border-[#e8ebf3] bg-white shadow-xs">
-        <table className="w-full text-left text-xs">
+      <div className="mt-6 overflow-x-auto rounded-3xl border border-[#e8ebf3] bg-white shadow-xs">
+        <table className="w-full min-w-[650px] text-left text-xs">
           <thead className="border-b border-[#eef1f7] bg-[#fafbfc] text-[11px] font-bold text-[#8d96ab] uppercase tracking-wider">
             <tr>
               <th className="px-6 py-4">Date & Heure</th>

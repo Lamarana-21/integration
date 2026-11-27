@@ -74,7 +74,7 @@ export function Sidebar({
   entretiensCount = 0,
 }: SidebarProps) {
   return (
-    <aside className="fixed inset-y-0 left-0 top-16 z-30 hidden w-64 overflow-y-auto border-r border-[#e8ebf3] bg-white lg:block">
+    <aside className="fixed inset-y-0 left-0 top-16 z-30 hidden w-64 h-[calc(100vh-4rem)] overflow-y-auto border-r border-[#e8ebf3] bg-white lg:block select-none">
       <div className="flex min-h-full flex-col p-4">
         <div className="mb-2 px-3 text-[10px] font-bold uppercase tracking-widest text-[#9aa2b5]">
           Navigation
