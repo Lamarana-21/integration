@@ -30,9 +30,9 @@ export function ProfilAdminView({
   onUpdateProfile,
   onNavigateScreen,
 }: ProfilAdminViewProps) {
-  const [nom, setNom] = useState(currentUser?.nom || 'Moreau');
-  const [prenom, setPrenom] = useState(currentUser?.prenom || 'Amélie');
-  const [email, setEmail] = useState(currentUser?.email || 'admin@talenta.example');
+  const [nom, setNom] = useState(currentUser?.nom || 'Diallo');
+  const [prenom, setPrenom] = useState(currentUser?.prenom || 'Mamadou Lamarana');
+  const [email, setEmail] = useState(currentUser?.email || 'mlamaranapalaga21@gmail.com');
   const [telephone, setTelephone] = useState('+216 71 234 567');
   const [fonction, setFonction] = useState('Superviseur Système & Responsable Sécurité RH');
   const [ville, setVille] = useState('Tunis');

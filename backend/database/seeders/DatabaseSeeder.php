@@ -143,10 +143,10 @@ class DatabaseSeeder extends Seeder
         // 4. Utilisateurs (Section 3.1)
         // Admin
         $admin = User::create([
-            'nom' => 'Moreau',
-            'prenom' => 'Amélie',
-            'email' => 'admin@talenta.example',
-            'password' => Hash::make('password123'),
+            'nom' => 'Diallo',
+            'prenom' => 'Mamadou Lamarana',
+            'email' => 'mlamaranapalaga21@gmail.com',
+            'password' => Hash::make('password226'),
             'role_id' => $roleAdmin->id,
             'statut' => 'ACTIF',
             'derniere_connexion' => Carbon::now(),
@@ -180,8 +180,8 @@ class DatabaseSeeder extends Seeder
         $userAmina = User::create([
             'nom' => 'Ben Salem',
             'prenom' => 'Amina',
-            'email' => 'amina@mail.example',
-            'password' => Hash::make('password123'),
+            'email' => 'mlamaranapalaga21@gmail.com',
+            'password' => Hash::make('kepler224'),
             'role_id' => $roleCandidat->id,
             'statut' => 'ACTIF',
             'derniere_connexion' => Carbon::now()->subHours(1),

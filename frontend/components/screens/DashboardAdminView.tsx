@@ -116,7 +116,7 @@ export function DashboardAdminView({
               Tableau de bord de supervision générale
             </h1>
             <p className="mt-1 text-xs text-[#b8c2db] max-w-2xl leading-relaxed">
-              Bienvenue, <strong>{currentUser?.prenom || 'Amélie'} {currentUser?.nom || 'Moreau'}</strong>.
+              Bienvenue, <strong>{currentUser?.prenom || 'Mamadou Lamarana'} {currentUser?.nom || 'Diallo'}</strong>.
               Supervisez les comptes, les entreprises partenaires, le flux des candidatures assistées par IA et la conformité de la plateforme.
             </p>
           </div>
