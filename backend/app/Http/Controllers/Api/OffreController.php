@@ -227,6 +227,12 @@ class OffreController extends Controller
             'date_publication' => Carbon::today(),
         ]);
 
+        try {
+            if ($this->notificationService) {
+                $this->notificationService->notifierNouvelleOffre($offre);
+            }
+        } catch (\Throwable $e) {}
+
         return response()->json([
             'message' => 'Offre publiée avec succès',
             'offre' => $offre,
