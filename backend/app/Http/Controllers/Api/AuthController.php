@@ -170,12 +170,71 @@ class AuthController extends Controller
         $user = User::where('email', $request->email)->first();
 
         if ($user) {
-            $resetToken = Str::random(40);
+            $resetToken = Str::random(60);
+            
+            // Stocker ou mettre à jour le token dans la table password_reset_tokens
+            \Illuminate\Support\Facades\DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => $user->email],
+                [
+                    'token' => $resetToken,
+                    'created_at' => Carbon::now(),
+                ]
+            );
+
             $this->notificationService->notifierReinitialisationMdp($user, $resetToken);
         }
 
         return response()->json([
-            'message' => 'Si l\'adresse existe, un lien de réinitialisation vous a été envoyé par e-mail.',
+            'message' => 'Si l\'adresse existe, un lien de réinitialisation sécurisé vous a été envoyé par e-mail.',
+        ]);
+    }
+
+    /**
+     * Réinitialisation du mot de passe avec le token reçu par e-mail
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => 'required|string',
+            'email' => 'required|email',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        $resetRecord = \Illuminate\Support\Facades\DB::table('password_reset_tokens')
+            ->where('email', $validated['email'])
+            ->where('token', $validated['token'])
+            ->first();
+
+        if (!$resetRecord) {
+            return response()->json([
+                'message' => 'Le jeton de réinitialisation est invalide ou a expiré.',
+            ], 422);
+        }
+
+        // Vérifier l'expiration (60 minutes)
+        if ($resetRecord->created_at && Carbon::parse($resetRecord->created_at)->addMinutes(60)->isPast()) {
+            \Illuminate\Support\Facades\DB::table('password_reset_tokens')->where('email', $validated['email'])->delete();
+            return response()->json([
+                'message' => 'Ce lien de réinitialisation a expiré (durée de validité : 60 minutes). Veuillez faire une nouvelle demande.',
+            ], 422);
+        }
+
+        $user = User::where('email', $validated['email'])->first();
+        if (!$user) {
+            return response()->json([
+                'message' => 'Utilisateur introuvable.',
+            ], 404);
+        }
+
+        $user->update([
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        // Supprimer le token utilisé
+        \Illuminate\Support\Facades\DB::table('password_reset_tokens')->where('email', $validated['email'])->delete();
+
+        return response()->json([
+            'message' => 'Votre mot de passe a été réinitialisé avec succès ! Vous pouvez maintenant vous connecter.',
         ]);
     }
 

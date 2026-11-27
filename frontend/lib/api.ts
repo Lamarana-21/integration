@@ -198,11 +198,24 @@ class ApiClient {
   }
 
   /** Mot de passe oublié */
-  public async forgotPassword(email: string): Promise<ApiResponse> {
-    if (this._backendAvailable) {
-      return this.request('/auth/password/forgot', { method: 'POST', body: JSON.stringify({ email }) });
-    }
-    return { success: true }; // Simulation OK hors ligne
+  public async forgotPassword(email: string): Promise<ApiResponse<{ message: string }>> {
+    return this.request('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  }
+
+  /** Réinitialisation du mot de passe via token reçu par email */
+  public async resetPassword(payload: {
+    token: string;
+    email: string;
+    password: string;
+    password_confirmation: string;
+  }): Promise<ApiResponse<{ message: string }>> {
+    return this.request('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
   }
 
   /** Changer le mot de passe */

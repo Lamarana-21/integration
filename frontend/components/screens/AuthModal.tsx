@@ -3,16 +3,19 @@
 import React, { useState, useEffect } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   Briefcase,
   Building2,
   CheckCircle2,
   Eye,
   EyeOff,
+  KeyRound,
   Loader2,
   Lock,
   Mail,
   MapPin,
   Phone,
+  Send,
   Sparkles,
   User,
   X,
@@ -23,7 +26,9 @@ import { RoleName, User as UserType } from '@/lib/types';
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
-  initialTab?: 'login' | 'register';
+  initialTab?: 'login' | 'register' | 'forgot' | 'reset';
+  initialResetToken?: string;
+  initialResetEmail?: string;
   onLoginSuccess: (
     user: UserType,
     role: RoleName,
@@ -36,10 +41,12 @@ export function AuthModal({
   isOpen,
   onClose,
   initialTab = 'login',
+  initialResetToken = '',
+  initialResetEmail = '',
   onLoginSuccess,
   users,
 }: AuthModalProps) {
-  const [tab, setTab] = useState<'login' | 'register'>(initialTab);
+  const [tab, setTab] = useState<'login' | 'register' | 'forgot' | 'reset'>(initialTab);
 
   useEffect(() => {
     if (initialTab) {
@@ -53,6 +60,23 @@ export function AuthModal({
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
+
+  // --- Mot de passe oublié ---
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotSent, setForgotSent] = useState(false);
+
+  // --- Réinitialisation du mot de passe ---
+  const [resetToken, setResetToken] = useState(initialResetToken);
+  const [resetEmail, setResetEmail] = useState(initialResetEmail);
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [showResetConfirmPassword, setShowResetConfirmPassword] = useState(false);
+
+  useEffect(() => {
+    if (initialResetToken) setResetToken(initialResetToken);
+    if (initialResetEmail) setResetEmail(initialResetEmail);
+  }, [initialResetToken, initialResetEmail]);
 
   // --- Inscription (Exclusivement dédiée aux Candidats - Tous les champs vides par défaut) ---
   const regRole = 'CANDIDAT';
@@ -72,7 +96,6 @@ export function AuthModal({
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [forgotSent, setForgotSent] = useState(false);
 
   if (!isOpen) return null;
 
@@ -223,13 +246,81 @@ export function AuthModal({
     }
   };
 
-  const handleForgotPassword = () => {
-    if (!loginEmail) {
-      setError('Veuillez saisir votre adresse e-mail pour recevoir le lien de réinitialisation.');
+  // ── 3. Mot de passe oublié (Envoi de l'e-mail avec lien sécurisé) ─────────
+  const handleForgotPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = forgotEmail.trim();
+    if (!cleanEmail) {
+      setError('Veuillez saisir votre adresse e-mail.');
       return;
     }
-    setForgotSent(true);
+
     setError('');
+    setSuccessMsg('');
+    setIsSubmitting(true);
+
+    try {
+      const res = await api.forgotPassword(cleanEmail);
+      if (res.success) {
+        setForgotSent(true);
+        setSuccessMsg(
+          'Un e-mail contenant le lien de réinitialisation sécurisé a été envoyé à votre adresse.'
+        );
+      } else {
+        setError(res.error?.message || 'Erreur lors de l’envoi de l’e-mail.');
+      }
+    } catch {
+      setError('Impossible de joindre le serveur.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // ── 4. Réinitialisation du mot de passe avec le token ────────────────────
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (resetPassword.length < 8) {
+      setError('Le nouveau mot de passe doit contenir au moins 8 caractères.');
+      return;
+    }
+    if (resetPassword !== resetConfirmPassword) {
+      setError('La confirmation du mot de passe ne correspond pas.');
+      return;
+    }
+    if (!resetToken || !resetEmail) {
+      setError('Jeton ou e-mail de réinitialisation manquant.');
+      return;
+    }
+
+    setError('');
+    setSuccessMsg('');
+    setIsSubmitting(true);
+
+    try {
+      const res = await api.resetPassword({
+        token: resetToken,
+        email: resetEmail.trim(),
+        password: resetPassword,
+        password_confirmation: resetConfirmPassword,
+      });
+
+      if (res.success) {
+        setSuccessMsg('Votre mot de passe a été réinitialisé avec succès ! Redirection vers la page de connexion...');
+        setLoginEmail(resetEmail.trim());
+        setLoginPassword('');
+        setTimeout(() => {
+          setTab('login');
+          setSuccessMsg('Votre nouveau mot de passe est actif. Connectez-vous.');
+          try { window.history.replaceState(null, '', '#login'); } catch {}
+        }, 1500);
+      } else {
+        setError(res.error?.message || 'Jeton invalide ou expiré.');
+      }
+    } catch {
+      setError('Impossible de mettre à jour le mot de passe.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -248,57 +339,67 @@ export function AuthModal({
         {/* En-tête avec identité visuelle */}
         <div className="text-center">
           <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-[#6253e8] to-[#4838d2] text-white shadow-lg shadow-[#6253e8]/30">
-            <Sparkles size={24} />
+            {tab === 'forgot' ? (
+              <Mail size={24} />
+            ) : tab === 'reset' ? (
+              <KeyRound size={24} />
+            ) : (
+              <Sparkles size={24} />
+            )}
           </div>
           <h2 className="mt-3 text-xl font-black text-[#171f33]">
-            {tab === 'login'
-              ? 'Connexion à Talenta'
-              : 'Créer mon compte Candidat'}
+            {tab === 'login' && 'Connexion à Talenta'}
+            {tab === 'register' && 'Créer mon compte Candidat'}
+            {tab === 'forgot' && 'Mot de passe oublié'}
+            {tab === 'reset' && 'Nouveau mot de passe'}
           </h2>
           <p className="mt-1 text-xs text-[#80899f]">
-            {tab === 'login'
-              ? 'Accédez à votre espace sécurisé selon votre profil.'
-              : 'Créez votre profil candidat gratuit pour trouver des opportunités et postuler en quelques clics.'}
+            {tab === 'login' && 'Accédez à votre espace sécurisé selon votre profil.'}
+            {tab === 'register' && 'Créez votre profil candidat gratuit pour trouver des opportunités et postuler en quelques clics.'}
+            {tab === 'forgot' && 'Saisissez votre e-mail pour recevoir un lien de réinitialisation sécurisé par e-mail.'}
+            {tab === 'reset' && 'Définissez un nouveau mot de passe sécurisé pour votre compte.'}
           </p>
         </div>
 
-        {/* Sélecteur d'onglet Connexion / Inscription */}
-        <div className="mt-5 flex rounded-xl bg-[#f0f2f8] p-1 text-xs font-bold text-[#6a7389]">
-          <button
-            type="button"
-            onClick={() => {
-              setTab('login');
-              setError('');
-              setSuccessMsg('');
-              try { window.history.replaceState(null, '', '#login'); } catch {}
-            }}
-            className={`flex-1 rounded-lg py-2.5 transition flex items-center justify-center gap-1.5 ${
-              tab === 'login'
-                ? 'bg-white text-[#5547d7] shadow-xs'
-                : 'hover:text-[#182033]'
-            }`}
-          >
-            <Lock size={14} />
-            Connexion
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab('register');
-              setError('');
-              setSuccessMsg('');
-              try { window.history.replaceState(null, '', '#register'); } catch {}
-            }}
-            className={`flex-1 rounded-lg py-2.5 transition flex items-center justify-center gap-1.5 ${
-              tab === 'register'
-                ? 'bg-white text-[#5547d7] shadow-xs'
-                : 'hover:text-[#182033]'
-            }`}
-          >
-            <User size={14} />
-            Inscription
-          </button>
-        </div>
+        {/* Sélecteur d'onglet Connexion / Inscription (visible uniquement en login/register) */}
+        {(tab === 'login' || tab === 'register') && (
+          <div className="mt-5 flex rounded-xl bg-[#f0f2f8] p-1 text-xs font-bold text-[#6a7389]">
+            <button
+              type="button"
+              onClick={() => {
+                setTab('login');
+                setError('');
+                setSuccessMsg('');
+                try { window.history.replaceState(null, '', '#login'); } catch {}
+              }}
+              className={`flex-1 rounded-lg py-2.5 transition flex items-center justify-center gap-1.5 ${
+                tab === 'login'
+                  ? 'bg-white text-[#5547d7] shadow-xs'
+                  : 'hover:text-[#182033]'
+              }`}
+            >
+              <Lock size={14} />
+              Connexion
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab('register');
+                setError('');
+                setSuccessMsg('');
+                try { window.history.replaceState(null, '', '#register'); } catch {}
+              }}
+              className={`flex-1 rounded-lg py-2.5 transition flex items-center justify-center gap-1.5 ${
+                tab === 'register'
+                  ? 'bg-white text-[#5547d7] shadow-xs'
+                  : 'hover:text-[#182033]'
+              }`}
+            >
+              <User size={14} />
+              Inscription
+            </button>
+          </div>
+        )}
 
         {/* Message d'erreur */}
         {error && (
@@ -326,7 +427,7 @@ export function AuthModal({
         {/* ══════════════════════════════════════════════════════════════════ */}
         {/* ONGLET 1 : FORMULAIRE DE CONNEXION                              */}
         {/* ══════════════════════════════════════════════════════════════════ */}
-        {tab === 'login' ? (
+        {tab === 'login' && (
           <form onSubmit={handleLogin} className="mt-5 space-y-4">
             <div>
               <label className="text-xs font-bold text-[#232b3e]">Adresse e-mail</label>
@@ -349,7 +450,13 @@ export function AuthModal({
                 <label className="text-xs font-bold text-[#232b3e]">Mot de passe</label>
                 <button
                   type="button"
-                  onClick={handleForgotPassword}
+                  onClick={() => {
+                    setTab('forgot');
+                    setForgotEmail(loginEmail || '');
+                    setError('');
+                    setSuccessMsg('');
+                    try { window.history.replaceState(null, '', '#forgot-password'); } catch {}
+                  }}
                   className="text-[11px] font-bold text-[#5c4ce0] hover:underline"
                 >
                   Mot de passe oublié ?
@@ -445,10 +552,12 @@ export function AuthModal({
               </button>
             </div>
           </form>
-        ) : (
-          /* ══════════════════════════════════════════════════════════════════ */
-          /* ONGLET 2 : FORMULAIRE D'INSCRIPTION DYNAMIQUE & MYSQL            */
-          /* ══════════════════════════════════════════════════════════════════ */
+        )}
+
+        {/* ══════════════════════════════════════════════════════════════════ */}
+        {/* ONGLET 2 : FORMULAIRE D'INSCRIPTION DYNAMIQUE & MYSQL            */}
+        {/* ══════════════════════════════════════════════════════════════════ */}
+        {tab === 'register' && (
           <form onSubmit={handleRegister} className="mt-5 space-y-4">
             {/* 1. Espace Candidat Exclusif & Information Recruteurs */}
             <div className="rounded-2xl border border-[#e8e6fb] bg-gradient-to-r from-[#f7f6fe] to-[#faf9fe] p-3.5">
@@ -705,6 +814,161 @@ export function AuthModal({
                 className="font-bold text-[#594be0] hover:underline"
               >
                 Se connecter
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ══════════════════════════════════════════════════════════════════ */}
+        {/* ONGLET 3 : MOT DE PASSE OUBLIÉ                                  */}
+        {/* ══════════════════════════════════════════════════════════════════ */}
+        {tab === 'forgot' && (
+          <form onSubmit={handleForgotPasswordSubmit} className="mt-5 space-y-4">
+            <div className="rounded-2xl border border-[#e1e4ee] bg-[#f8fafc] p-4 text-xs text-[#4b5563] leading-relaxed">
+              Entrez l'adresse e-mail associée à votre compte Talenta RH. Nous vous enverrons un lien sécurisé permettant de réinitialiser votre mot de passe en toute sécurité.
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-[#232b3e]">Adresse e-mail</label>
+              <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-[#e1e4ee] bg-[#fafbfc] px-3.5 py-2.5 text-xs text-[#1e2538] focus-within:border-[#6355e8] focus-within:bg-white transition">
+                <Mail size={16} className="text-[#9fa7bc] shrink-0" />
+                <input
+                  type="email"
+                  required
+                  placeholder="nom@exemple.com"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  className="w-full bg-transparent outline-none"
+                  autoComplete="email"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting || !forgotEmail.trim()}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#594be0] py-3 text-xs font-bold text-white shadow-md shadow-[#594be0]/25 hover:bg-[#483ad3] transition disabled:opacity-60"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Envoi de l'e-mail en cours...
+                </>
+              ) : (
+                <>
+                  <Send size={15} />
+                  Envoyer le lien de réinitialisation
+                </>
+              )}
+            </button>
+
+            <div className="pt-2 text-center text-xs text-[#6a7389] border-t border-[#f0f2f8]">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('login');
+                  setError('');
+                  setSuccessMsg('');
+                  try { window.history.replaceState(null, '', '#login'); } catch {}
+                }}
+                className="inline-flex items-center gap-1.5 font-bold text-[#594be0] hover:underline"
+              >
+                <ArrowLeft size={14} />
+                Retour à la page de connexion
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ══════════════════════════════════════════════════════════════════ */}
+        {/* ONGLET 4 : NOUVEAU MOT DE PASSE (RÉINITIALISATION VIA LIEN)     */}
+        {/* ══════════════════════════════════════════════════════════════════ */}
+        {tab === 'reset' && (
+          <form onSubmit={handleResetPasswordSubmit} className="mt-5 space-y-4">
+            <div className="rounded-2xl border border-[#e1e4ee] bg-[#f8fafc] p-4 text-xs text-[#4b5563] leading-relaxed">
+              Pour votre compte <strong>{resetEmail || 'sécurisé'}</strong>, veuillez définir un nouveau mot de passe fort d'au moins 8 caractères.
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-[#232b3e]">
+                Nouveau mot de passe <span className="text-[#cf3b3b]">*</span>
+              </label>
+              <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-[#e1e4ee] bg-[#fafbfc] px-3.5 py-2.5 text-xs text-[#1e2538] focus-within:border-[#6355e8] focus-within:bg-white transition">
+                <Lock size={16} className="text-[#9fa7bc] shrink-0" />
+                <input
+                  type={showResetPassword ? 'text' : 'password'}
+                  required
+                  placeholder="Min. 8 caractères"
+                  value={resetPassword}
+                  onChange={(e) => setResetPassword(e.target.value)}
+                  className="w-full bg-transparent outline-none"
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPassword(!showResetPassword)}
+                  className="text-[#9fa7bc] hover:text-[#5547d7] transition"
+                  tabIndex={-1}
+                >
+                  {showResetPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-[#232b3e]">
+                Confirmer le nouveau mot de passe <span className="text-[#cf3b3b]">*</span>
+              </label>
+              <div className="mt-1.5 flex items-center gap-2 rounded-xl border border-[#e1e4ee] bg-[#fafbfc] px-3.5 py-2.5 text-xs text-[#1e2538] focus-within:border-[#6355e8] focus-within:bg-white transition">
+                <Lock size={16} className="text-[#9fa7bc] shrink-0" />
+                <input
+                  type={showResetConfirmPassword ? 'text' : 'password'}
+                  required
+                  placeholder="Répétez le mot de passe"
+                  value={resetConfirmPassword}
+                  onChange={(e) => setResetConfirmPassword(e.target.value)}
+                  className="w-full bg-transparent outline-none"
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetConfirmPassword(!showResetConfirmPassword)}
+                  className="text-[#9fa7bc] hover:text-[#5547d7] transition"
+                  tabIndex={-1}
+                >
+                  {showResetConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting || resetPassword.length < 8 || resetPassword !== resetConfirmPassword}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#594be0] py-3 text-xs font-bold text-white shadow-md shadow-[#594be0]/25 hover:bg-[#483ad3] transition disabled:opacity-60"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Mise à jour du mot de passe...
+                </>
+              ) : (
+                'Confirmer et enregistrer mon mot de passe'
+              )}
+            </button>
+
+            <div className="pt-2 text-center text-xs text-[#6a7389] border-t border-[#f0f2f8]">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('login');
+                  setError('');
+                  setSuccessMsg('');
+                  try { window.history.replaceState(null, '', '#login'); } catch {}
+                }}
+                className="inline-flex items-center gap-1.5 font-bold text-[#594be0] hover:underline"
+              >
+                <ArrowLeft size={14} />
+                Retour à la page de connexion
               </button>
             </div>
           </form>

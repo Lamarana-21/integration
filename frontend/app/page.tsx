@@ -501,7 +501,9 @@ export default function AppRoot() {
 
   // Modals
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authModalTab, setAuthModalTab] = useState<'login' | 'register'>('login');
+  const [authModalTab, setAuthModalTab] = useState<'login' | 'register' | 'forgot' | 'reset'>('login');
+  const [authResetToken, setAuthResetToken] = useState('');
+  const [authResetEmail, setAuthResetEmail] = useState('');
   const [postulerModalOpen, setPostulerModalOpen] = useState(false);
   const [postulerOffreTarget, setPostulerOffreTarget] = useState<Offre | null>(null);
 
@@ -669,6 +671,19 @@ export default function AppRoot() {
           setActiveScreen('E1');
           sessionStorage.setItem('talenta_active_screen', 'E1');
           setAuthModalTab('register');
+          setAuthModalOpen(true);
+        } else if (hash === 'forgot-password') {
+          setActiveScreen('E1');
+          sessionStorage.setItem('talenta_active_screen', 'E1');
+          setAuthModalTab('forgot');
+          setAuthModalOpen(true);
+        } else if (hash.startsWith('reset-password')) {
+          setActiveScreen('E1');
+          sessionStorage.setItem('talenta_active_screen', 'E1');
+          const params = new URLSearchParams(hash.split('?')[1] || '');
+          setAuthResetToken(params.get('token') || '');
+          setAuthResetEmail(params.get('email') || '');
+          setAuthModalTab('reset');
           setAuthModalOpen(true);
         } else if (hash && isProtectedRoute(hash)) {
           setActiveScreen('E1');
@@ -865,6 +880,19 @@ export default function AppRoot() {
       }
       if (rawHash === 'register') {
         setAuthModalTab('register');
+        setAuthModalOpen(true);
+        return;
+      }
+      if (rawHash === 'forgot-password') {
+        setAuthModalTab('forgot');
+        setAuthModalOpen(true);
+        return;
+      }
+      if (rawHash.startsWith('reset-password')) {
+        const params = new URLSearchParams(rawHash.split('?')[1] || '');
+        setAuthResetToken(params.get('token') || '');
+        setAuthResetEmail(params.get('email') || '');
+        setAuthModalTab('reset');
         setAuthModalOpen(true);
         return;
       }
@@ -3119,12 +3147,19 @@ export default function AppRoot() {
         onClose={() => {
           setAuthModalOpen(false);
           try {
-            if (window.location.hash === '#login' || window.location.hash === '#register') {
+            if (
+              window.location.hash === '#login' ||
+              window.location.hash === '#register' ||
+              window.location.hash === '#forgot-password' ||
+              window.location.hash.startsWith('#reset-password')
+            ) {
               window.history.replaceState(null, '', `#${activeScreen}`);
             }
           } catch {}
         }}
         initialTab={authModalTab}
+        initialResetToken={authResetToken}
+        initialResetEmail={authResetEmail}
         users={users}
         onLoginSuccess={async (user, role, credentials) => {
           let authenticatedUser = user;

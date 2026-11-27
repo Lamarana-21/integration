@@ -334,24 +334,27 @@ class NotificationService
      */
     public function notifierReinitialisationMdp(User $user, string $token): Notification
     {
+        $frontendUrl = env('FRONTEND_URL', 'http://localhost:3000');
+        $emailEncode = urlencode($user->email);
+        $lien = "{$frontendUrl}/#reset-password?token={$token}&email={$emailEncode}";
+
         $notif = Notification::create([
             'utilisateur_id' => $user->id,
             'type' => 'REINITIALISATION_MDP',
             'objet' => "Réinitialisation de votre mot de passe Talenta",
-            'message' => "Bonjour {$user->prenom}, utilisez ce lien sécurisé pour réinitialiser votre mot de passe (valable 60 minutes) : /reinitialiser-mot-de-passe?token={$token}",
+            'message' => "Bonjour {$user->prenom}, utilisez ce lien sécurisé pour réinitialiser votre mot de passe (valable 60 minutes) : {$lien}",
             'statut_envoi' => 'ENVOYE',
         ]);
 
         $sujet = "Réinitialisation de votre mot de passe Talenta RH";
         $corps = "<p>Nous avons reçu une demande de réinitialisation de mot de passe pour votre compte Talenta RH.</p>
-                  <p>Si vous êtes bien à l'origine de cette demande, vous pouvez réinitialiser votre mot de passe en cliquant sur le bouton ci-dessous (ce lien expire dans 60 minutes) :</p>";
-        $lien = url("/reinitialiser-mot-de-passe?token={$token}");
+                  <p>Si vous êtes bien à l'origine de cette demande, vous pouvez réinitialiser votre mot de passe en toute sécurité en cliquant sur le bouton ci-dessous (ce lien expire dans 60 minutes) :</p>";
 
         $html = $this->genererTemplateHtml(
             "Réinitialisation de votre mot de passe",
             "Bonjour {$user->prenom} {$user->nom},",
             $corps,
-            null,
+            "<p style=\"margin: 0;\"><strong>Compte :</strong> {$user->email}<br><strong>Validité du lien :</strong> 60 minutes</p>",
             "Réinitialiser mon mot de passe",
             $lien
         );
