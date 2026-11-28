@@ -191,17 +191,23 @@ Le service d'analyse extrait les compétences du CV, les compare aux exigences d
 
 ---
 
-## 👥 Comptes de Démonstration & Rôles
+## 👥 Comptes de Démonstration & Guide d'Évaluation (Pour l'Évaluateur / Professeur)
 
-| Rôle | Nom | E-mail | Mot de passe | Description |
-|------|-----|--------|--------------|-------------|
-| **Administrateur** | Mamadou Lamarana Diallo | `mlamaranapalaga21@gmail.com` | `password226` | Gestion globale, rôles, entreprises et suivi |
-| **Recruteur** | Rached Ben Ali | `rh@alpha.example` | `password123` | Recruteur pour la Société Alpha |
-| **Recruteur** | Sami Khedhir | `rh@beta.example` | `password123` | Recruteur pour la Société Beta |
-| **Candidat** | Amina Barry | `amina@mail.example` | `password123` | Profil candidat (recherche active) |
-| **Candidat** | Sara Mansour | `sara@mail.example` | `password123` | Profil candidat |
+Pour faciliter et accélérer la soutenance et les tests sans avoir à créer manuellement de nouveaux comptes, des profils prédéfinis prêts à l'emploi couvrent l'intégralité des rôles du système :
 
-> 💡 *Des boutons de connexion rapide sont disponibles directement en bas de la fenêtre de connexion pour tester chaque profil en un clic.*
+| Rôle | Nom complet | Adresse e-mail | Mot de passe | Rôle & Scénario de test recommandé |
+|------|-------------|----------------|--------------|-----------------------------------|
+| 👑 **Administrateur** | Mamadou Lamarana Diallo | `mlamaranapalaga21@gmail.com` | `password226` | Tableau de bord global, gestion des utilisateurs, rôles & habilitations, entreprises, suivi des notifications |
+| 💼 **Recruteur** | Rached Ben Ali | `rh@alpha.example` | `password123` | Société Alpha : création & clôture d'offres, examen des candidatures, matching IA des CVs, planification d'entretiens |
+| 💼 **Recruteur** | Sami Khedhir | `rh@beta.example` | `password123` | Société Beta : gestion des offres de son entreprise (cloisonnement multi-entreprises) |
+| 🎯 **Candidat** | Amina Barry | `amina@mail.example` | `password123` | Consultation des offres publiques, postulation avec dépôt de CV, suivi en direct de l'état des candidatures |
+| 🎯 **Candidat** | Sara Mansour | `sara@mail.example` | `password123` | Profil candidat secondaire pour simuler la concurrence sur un même poste |
+
+> ⚡ **Connexion en 1 Clic (Boutons Raccourcis) :**  
+> Directement sur la fenêtre de connexion (`/`), des badges cliquables (**Amina (Candidat)**, **R. Ben Ali (Recruteur)**, **Admin (Mamadou)**) remplissent automatiquement les identifiants et le mot de passe sans aucune saisie manuelle.
+>
+> 🔒 **Note importante sur le mot de passe Administrateur :**  
+> Le compte Administrateur `mlamaranapalaga21@gmail.com` utilise le mot de passe **`password226`** (synchronisé en base de données MySQL et dans les configurations de démonstration).
 
 ---
 
