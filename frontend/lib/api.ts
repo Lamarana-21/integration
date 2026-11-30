@@ -99,6 +99,17 @@ class ApiClient {
           this.setToken(null);
           this._backendAvailable = true;
         }
+        // Si le backend Render est en cours de réveil (502 Bad Gateway / 503 / 504),
+        // on ne lève pas "Erreur serveur" brute, mais on active le statut temporaire.
+        if (res.status === 502 || res.status === 503 || res.status === 504) {
+          return {
+            success: false,
+            error: {
+              message: 'Le serveur backend Render est en cours de réveil (délai ~30s). Veuillez patienter quelques instants et réessayer.',
+              status: res.status,
+            },
+          };
+        }
         return {
           success: false,
           error: { message: body?.message ?? 'Erreur serveur', errors: body?.errors, status: res.status },
@@ -147,6 +158,12 @@ class ApiClient {
     }
     if (res.error?.status === 403) {
       return { success: false, message: 'Compte suspendu ou inactif (RM10).' };
+    }
+    if (res.error?.status === 502 || res.error?.status === 503 || res.error?.status === 504) {
+      return {
+        success: false,
+        message: 'Le serveur backend Render se réveille (veuillez patienter 20 à 30 secondes et recliquer sur Se connecter).',
+      };
     }
     if (res.error && res.error.status !== 0) {
       return {

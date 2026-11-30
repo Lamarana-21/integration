@@ -631,12 +631,24 @@ export default function AppRoot() {
     setActiveScreen(screen);
   };
 
-  // Check Laravel Backend Health & Restore Session State UNIQUEMENT si l'utilisateur est authentifié
+  // Check Laravel Backend Health & Wake-up Render automatique
   useEffect(() => {
+    // 1. Appel immédiat pour réveiller le backend s'il est endormi
     api.checkBackendHealth().then((isOnline) => {
       setBackendOnline(isOnline);
     });
 
+    // 2. Ping de réveil automatique toutes les 4 minutes pour empêcher le backend Render de s'endormir
+    const keepAliveTimer = setInterval(() => {
+      api.checkBackendHealth().then((isOnline) => {
+        setBackendOnline(isOnline);
+      }).catch(() => {});
+    }, 4 * 60 * 1000);
+
+    return () => clearInterval(keepAliveTimer);
+  }, []);
+
+  useEffect(() => {
     try {
       const rawHash = window.location.hash.replace(/^#/, '');
       const hash = rawHash === 'login' || rawHash === 'register' ? rawHash : getScreenFromHash(rawHash);
