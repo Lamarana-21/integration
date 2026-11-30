@@ -11,11 +11,13 @@ import {
   Heart,
   LayoutDashboard,
   LogOut,
+  Menu,
   MessageSquare,
   Shield,
   Sliders,
   Sparkles,
   UserCheck,
+  X,
 } from 'lucide-react';
 import { RoleName, User, NotificationRecord } from '@/lib/types';
 
@@ -28,6 +30,8 @@ interface NavbarProps {
   notifications?: NotificationRecord[];
   onMarkNotificationRead?: (id: string) => void;
   onMarkAllNotificationsRead?: () => void;
+  onToggleMobileMenu?: () => void;
+  isMobileMenuOpen?: boolean;
 }
 
 export function Navbar({
@@ -39,6 +43,8 @@ export function Navbar({
   notifications = [],
   onMarkNotificationRead,
   onMarkAllNotificationsRead,
+  onToggleMobileMenu,
+  isMobileMenuOpen = false,
 }: NavbarProps) {
   const [profileOpen, setProfileOpen] = React.useState(false);
   const [notificationsOpen, setNotificationsOpen] = React.useState(false);
@@ -154,31 +160,46 @@ export function Navbar({
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#e8ebf3] bg-white/95 backdrop-blur-md">
-      <div className="flex h-16 items-center justify-between px-4 sm:px-8">
-        <button
-          onClick={() =>
-            onNavigate(
-              currentRole === 'CANDIDAT'
-                ? 'E_CANDIDAT_DASHBOARD'
-                : currentRole === 'RECRUTEUR'
-                ? 'E7'
-                : currentRole === 'ADMIN'
-                ? 'E_ADMIN_DASHBOARD'
-                : 'E1'
-            )
-          }
-          className="flex items-center gap-2.5 text-left focus:outline-none cursor-pointer"
-        >
-          <div className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#6253e8] to-[#4838d2] text-white shadow-md shadow-[#6253e8]/25">
-            <Sparkles size={19} />
-          </div>
-          <div>
-            <div className="text-[17px] font-extrabold tracking-tight text-[#161d2d]">Talenta</div>
-            <div className="text-[9px] font-bold uppercase tracking-widest text-[#949cb0]">
-              Recruitment OS
+      <div className="flex h-16 items-center justify-between px-3 sm:px-8">
+        <div className="flex items-center gap-2 sm:gap-3">
+          {/* Bouton Menu Burger 3 lignes visible sur Mobile et Tablette */}
+          {onToggleMobileMenu && (
+            <button
+              type="button"
+              onClick={onToggleMobileMenu}
+              className="lg:hidden grid size-10 place-items-center rounded-xl border border-[#e2e6f0] bg-[#f8f9fc] text-[#4a5568] hover:bg-[#edeaff] hover:text-[#5547d7] transition cursor-pointer active:scale-95"
+              title="Ouvrir le menu de navigation"
+              aria-label="Ouvrir le menu de navigation"
+            >
+              {isMobileMenuOpen ? <X size={20} className="text-[#5547d7]" /> : <Menu size={20} />}
+            </button>
+          )}
+
+          <button
+            onClick={() =>
+              onNavigate(
+                currentRole === 'CANDIDAT'
+                  ? 'E_CANDIDAT_DASHBOARD'
+                  : currentRole === 'RECRUTEUR'
+                  ? 'E7'
+                  : currentRole === 'ADMIN'
+                  ? 'E_ADMIN_DASHBOARD'
+                  : 'E1'
+              )
+            }
+            className="flex items-center gap-2 sm:gap-2.5 text-left focus:outline-none cursor-pointer"
+          >
+            <div className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-[#6253e8] to-[#4838d2] text-white shadow-md shadow-[#6253e8]/25">
+              <Sparkles size={19} />
             </div>
-          </div>
-        </button>
+            <div>
+              <div className="text-[17px] font-extrabold tracking-tight text-[#161d2d]">Talenta</div>
+              <div className="text-[9px] font-bold uppercase tracking-widest text-[#949cb0]">
+                Recruitment OS
+              </div>
+            </div>
+          </button>
+        </div>
 
         {!currentUser ? (
           <div className="flex items-center gap-2">

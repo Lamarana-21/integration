@@ -508,6 +508,7 @@ export default function AppRoot() {
   const [authResetEmail, setAuthResetEmail] = useState('');
   const [postulerModalOpen, setPostulerModalOpen] = useState(false);
   const [postulerOffreTarget, setPostulerOffreTarget] = useState<Offre | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Définition rigoureuse et exclusive des catégories d'écrans (RBAC)
   const CANDIDATE_EXCLUSIVE = ['E_CANDIDAT_DASHBOARD', 'E5', 'E_ENTRETIENS', 'E6', 'E6_PROFIL', 'E6_CV', 'E_FAVORIS'];
@@ -2461,6 +2462,8 @@ export default function AppRoot() {
         onMarkAllNotificationsRead={() => {
           setNotifications((prev) => prev.map((n) => ({ ...n, lu: true })));
         }}
+        onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
+        isMobileMenuOpen={mobileMenuOpen}
       />
 
       <div className="flex flex-1">
@@ -2478,6 +2481,8 @@ export default function AppRoot() {
           unreadMessagesCount={totalUnreadMessages}
           offresCount={currentRole === 'RECRUTEUR' ? recruiterMyOffresCount : publicPublishedOffresCount}
           entretiensCount={currentRole === 'RECRUTEUR' ? recruiterEntretiensCount : candidateEntretiensCount}
+          isOpenMobile={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
         />
         {/* Main Screen Router according to Section 5 Aperçu des interfaces */}
         <main className="min-w-0 flex-1 pb-16 lg:ml-64">
